@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Faucon Idle – v21 (Améliorations permanentes)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #1a1a1e; color: #e0e0e0; padding: 16px; min-height: 100vh; }
+    h1 { font-size: 1.4rem; margin-bottom: 12px; color: #8ab4f8; }
+    .top-bar { display: flex; gap: 12px; background: #2a2a30; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 0.86rem; flex-wrap: wrap; align-items: center; }
+    .top-bar > div { cursor: help; }
+    .panels { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .panel { background: #25252b; border-radius: 10px; padding: 12px; border: 1px solid #3a3a42; }
+    .panel h2 { font-size: 1.05rem; margin-bottom: 10px; color: #a0c4ff; }
+    .skill-row, .job-row, .inv-row, .action-row, .quest-row, .craft-row, .passive-row, .auto-row, .zone-row {
+      display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #333; font-size: 0.86rem; gap: 8px;
+    }
+    .bar { height: 5px; background: #333; border-radius: 3px; margin-top: 3px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #4caf50, #8bc34a); width: 0%; transition: width 0.2s; }
+    button { background: #3d5afe; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 0.8rem; }
+    button:hover:not(:disabled) { background: #536dfe; }
+    button:disabled { background: #444 !important; color: #888 !important; cursor: not-allowed; opacity: 0.7; }
+    button.sell { background: #2e7d32; }
+    button.eat { background: #f57c00; }
+    button.buy { background: #6a1b9a; }
+    button.claim { background: #c62828; }
+    button.craft { background: #00838f; }
+    button.reset { background: #b71c1c; font-size: 0.75rem; padding: 4px 9px; }
+    button.export { background: #1565c0; font-size: 0.75rem; padding: 4px 9px; }
+    button.import { background: #6a1b9a; font-size: 0.75rem; padding: 4px 9px; }
+    button.auto-on { background: #2e7d32; }
+    button.auto-off { background: #555; }
+    button.reincarnate { background: #2e7d32; font-size: 1.05rem; padding: 12px 26px; margin-top: 18px; }
+    button.zone { background: #6d4c41; }
+    input[type="number"] { width: 55px; padding: 3px 6px; border-radius: 4px; border: 1px solid #555; background: #333; color: #eee; font-size: 0.85rem; }
+    textarea { width: 100%; height: 90px; background: #1e1e24; color: #ccc; border: 1px solid #444; border-radius: 6px; padding: 8px; font-size: 0.75rem; resize: vertical; }
+    .queue-item { background: #2e2e36; padding: 8px 10px; border-radius: 5px; margin-bottom: 2px; display: flex; justify-content: space-between; align-items: center; }
+    .running { background: #1b5e20; color: #a5d6a7; }
+    .log { background: #1e1e24; border-radius: 8px; padding: 10px; max-height: 160px; overflow-y: auto; font-size: 0.8rem; line-height: 1.4; }
+    .log-entry { margin-bottom: 4px; color: #bbb; }
+    .log-entry time { color: #888; margin-right: 6px; }
+    .bonus { color: #81c784; font-size: 0.76rem; }
+    .quest-done { color: #81c784; }
+    .quest-cat { font-size: 0.72rem; color: #90caf9; }
+    .passive-unlocked { color: #81c784; font-size: 0.8rem; }
+    .passive-locked { color: #777; font-size: 0.8rem; }
+    .save-info { font-size: 0.76rem; color: #90caf9; }
+    .auto-label { font-size: 0.75rem; color: #80cbc4; }
+    .full { color: #ef9a9a; }
+    .current-zone { color: #ffcc80; font-weight: bold; }
+    .locked-zone { color: #777; }
+    .perm { color: #ce93d8; font-size: 0.72rem; }
+
+    #deathScreen { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.93); z-index: 100; color: white; text-align: center; padding-top: 50px; }
+    #deathScreen h2 { font-size: 1.8rem; margin-bottom: 8px; color: #ef5350; }
+    #deathScreen .stats { margin: 16px auto; max-width: 480px; text-align: left; line-height: 1.7; }
+    #deathScreen .instincts { margin: 16px auto; max-width: 480px; background: #1e1e24; padding: 14px; border-radius: 10px; }
+    #exportModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; }
+    #exportModal .modal-content { background: #25252b; padding: 20px; border-radius: 12px; width: 90%; max-width: 560px; }
+  </style>
+</head>
+<body>
+  <h1>Faucon Idle – Expéditions</h1>
+
+  <div class="top-bar">
+    <div title="Temps de survie">⏱ <span id="time">00:00</span></div>
+    <div title="Points de vie">❤️ <span id="hp">100</span>/<span id="maxHp">100</span></div>
+    <div title="Or">💰 <span id="gold">20</span></div>
+    <div title="Bonus de chasse temporaire">⚡ <span id="huntBonus">x1.0</span></div>
+    <div title="Niveau d'outil">🔪 <span id="toolLevel">0</span></div>
+    <div title="Instincts">🧬 <span id="instinctPoints">0</span></div>
+    <div title="Zone actuelle">🗺️ <span id="currentZoneName">Forêt</span></div>
+    <div class="save-info" id="saveInfo">Sauvegarde : —</div>
+    <button class="export" onclick="openExport()">Exporter</button>
+    <button class="import" onclick="openImport()">Importer</button>
+    <button class="reset" onclick="resetSave()">Réinitialiser</button>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <h2>⚔️ Compétences</h2>
+      <div id="skills"></div>
+    </div>
+    <div class="panel">
+      <h2>🛠️ Métiers + Auto</h2>
+      <div id="jobs"></div>
+    </div>
+    <div class="panel">
+      <h2>🎒 Inventaire <span id="invLimitLabel">(max 20)</span></h2>
+      <div id="inventory"></div>
+      <h2 style="margin-top:12px">📋 File d'attente <span id="queueCount">(0/10)</span></h2>
+      <div id="queue"></div>
+    </div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <h2>⚒️ Artisanat</h2>
+      <div id="crafting"></div>
+    </div>
+    <div class="panel">
+      <h2>📜 Quêtes d'expédition</h2>
+      <div id="quests"></div>
+    </div>
+    <div class="panel">
+      <h2>🗺️ Zones</h2>
+      <div id="zones"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:14px">
+    <h2>🛡️ Passifs</h2>
+    <div id="passives"></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:14px">
+    <h2>📰 Journal</h2>
+    <div class="log" id="log"></div>
+  </div>
+
+  <div id="exportModal">
+    <div class="modal-content">
+      <h2 id="modalTitle" style="margin-bottom:12px;color:#8ab4f8">Exporter</h2>
+      <textarea id="saveText"></textarea>
+      <div style="margin-top:12px;display:flex;gap:10px;justify-content:flex-end;">
+        <button onclick="closeModal()">Fermer</button>
+        <button id="modalActionBtn" class="export" onclick="copySave()">Copier</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="deathScreen">
+    <h2>Vous êtes mort</h2>
+    <p>Survie : <strong id="survivalTime">00:00</strong></p>
+    <div class="stats" id="deathStats"></div>
+    <div class="instincts">
+      <h3>Instincts gagnés</h3>
+      <div id="newInstincts"></div>
+    </div>
+    <button class="reincarnate" onclick="reincarnate()">🧬 Réincarnation</button>
+  </div>
+
+  <script>
+    const SAVE_KEY = "idleFalconSave_v21";
+    const COAL_PRICE = 6;
+    const MAX_BAG = 5;
+    const MAX_NOTEBOOK = 4;
+
+    let invLimit = 20;
+    let maxQueue = 10;
+    let bagLevel = 0;       // permanent
+    let notebookLevel = 0;  // permanent
+
+    const zones = [
+      { id: 0, name: "Forêt", desc: "Zone de départ.", difficulty: 1.0, hpLoss: 1, unlock: null },
+      { id: 1, name: "Collines brumeuses", desc: "Un peu plus dangereuses.", difficulty: 1.25, hpLoss: 1, unlock: { hunting: 4, instincts: 3 } },
+      { id: 2, name: "Marais toxiques", desc: "L'air est lourd.", difficulty: 1.55, hpLoss: 2, unlock: { hunting: 7, cooking: 5, instincts: 8 } },
+      { id: 3, name: "Montagnes glaciales", desc: "Froid intense.", difficulty: 1.9, hpLoss: 2, unlock: { hunting: 10, cooking: 8, crafting: 6, instincts: 15 } },
+      { id: 4, name: "Cratère volcanique", desc: "Zone finale.", difficulty: 2.4, hpLoss: 3, unlock: { hunting: 14, cooking: 12, crafting: 10, instincts: 25 } }
+    ];
+    let currentZone = 0;
+
+    function createQuests() {
+      return [
+        { id: "p1", type: "production", name: "Chasseur débutant", desc: "Chasse 15 faucons", target: 15, progress: () => stats.hunted, reward: { gold: 25 }, claimed: false },
+        { id: "p2", type: "production", name: "Cuisinier productif", desc: "Cuisine 12 faucons", target: 12, progress: () => stats.cooked, reward: { gold: 30 }, claimed: false },
+        { id: "p3", type: "production", name: "Marchand en herbe", desc: "Vends 10 faucons", target: 10, progress: () => stats.sold, reward: { gold: 35 }, claimed: false },
+        { id: "p4", type: "production", name: "Artisan appliqué", desc: "Fabrique 5 objets", target: 5, progress: () => stats.crafted, reward: { gold: 30, coal: 2 }, claimed: false },
+        { id: "s1", type: "survival", name: "Tenace", desc: "Survis 5 minutes", target: 300, progress: () => seconds, reward: { gold: 40 }, claimed: false },
+        { id: "s2", type: "survival", name: "Prudent", desc: "Ne descends jamais sous 40 PV", target: 1, progress: () => (minHpReached >= 40 ? 1 : 0), reward: { gold: 50 }, claimed: false },
+        { id: "s3", type: "survival", name: "Ambitieux", desc: "Atteins 100 or en une run", target: 100, progress: () => gold, reward: { gold: 30 }, claimed: false },
+        { id: "e0", type: "environment", zone: 0, name: "Esprit de la Forêt", desc: "Fabrique 3 appâts", target: 3, progress: () => stats.baitsCrafted, reward: { gold: 25 }, claimed: false },
+        { id: "e1", type: "environment", zone: 1, name: "Brumes des Collines", desc: "Vends 12 faucons", target: 12, progress: () => stats.sold, reward: { gold: 40 }, claimed: false },
+        { id: "e2", type: "environment", zone: 2, name: "Survivant des Marais", desc: "Cuisine 10 faucons sans mourir", target: 10, progress: () => stats.cooked, reward: { gold: 50 }, claimed: false },
+        { id: "e3", type: "environment", zone: 3, name: "Rigueur des Montagnes", desc: "Atteins 80 or sans acheter de charbon", target: 80, progress: () => (stats.coalBought === 0 ? gold : 0), reward: { gold: 60 }, claimed: false },
+        { id: "e4", type: "environment", zone: 4, name: "Maître du Cratère", desc: "Survis 6 minutes dans le Cratère", target: 360, progress: () => (currentZone === 4 ? seconds : 0), reward: { gold: 100 }, claimed: false }
+      ];
+    }
+    let quests = createQuests();
+
+    let skills = {
+      hunting:  { name: "Chasse", level: 1, xp: 0, xpToLevel: 80 },
+      cooking:  { name: "Cuisine", level: 1, xp: 0, xpToLevel: 80 },
+      crafting: { name: "Artisanat", level: 1, xp: 0, xpToLevel: 80 }
+    };
+
+    let inventory = { "Faucon mort": 0, "Faucon cuit": 0, "Charbon": 3 };
+    let gold = 20, hp = 100, maxHp = 100, seconds = 0, queue = [];
+    let huntBoostUntil = 0, toolLevel = 0, alive = true, huntCountForDamage = 0;
+    let minHpReached = 100;
+
+    let autoHunt = false, autoCook = false, autoSell = false, autoBuyCoal = true;
+    let autoSellThreshold = 8;
+
+    let stats = { hunted: 0, cooked: 0, sold: 0, crafted: 0, baitsCrafted: 0, coalBought: 0 };
+    let instincts = { huntSpeed: 0, goldGain: 0, maxHpBonus: 0, xpGain: 0, startCoal: 0, totalPoints: 0 };
+    let passives = { toughSkin: false, betterStart: false, efficientCook: false, merchant: false, survivor: false };
+
+    function getCurrentZone() { return zones[currentZone]; }
+
+    function canUnlockZone(id) {
+      if (id <= currentZone) return false;
+      const z = zones[id];
+      if (!z.unlock) return true;
+      if (z.unlock.hunting && skills.hunting.level < z.unlock.hunting) return false;
+      if (z.unlock.cooking && skills.cooking.level < z.unlock.cooking) return false;
+      if (z.unlock.crafting && skills.crafting.level < z.unlock.crafting) return false;
+      if (z.unlock.instincts && instincts.totalPoints < z.unlock.instincts) return false;
+      return true;
+    }
+
+    function travelToZone(id) {
+      if (id === currentZone || (id > currentZone && !canUnlockZone(id))) return;
+      currentZone = id;
+      addLog(`🗺️ Entrée dans : ${zones[id].name}`);
+      saveGame(); render();
+    }
+
+    function addItem(item, amount = 1) {
+      const cur = inventory[item] || 0;
+      const space = invLimit - cur;
+      if (space <= 0) return 0;
+      const added = Math.min(amount, space);
+      inventory[item] = cur + added;
+      return added;
+    }
+
+    function updateLimits() {
+      invLimit = 20 + bagLevel * 5;
+      maxQueue = 10 + notebookLevel * 2;
+    }
+
+    // Coûts croissants
+    function getBagCost() {
+      // Niveau 1: 40or +3f +2c → puis ×1.8 à chaque niveau
+      const mult = Math.pow(1.85, bagLevel);
+      return {
+        gold: Math.floor(40 * mult),
+        falcon: Math.floor(3 * mult),
+        coal: Math.floor(2 * mult)
+      };
+    }
+
+    function getNotebookCost() {
+      const mult = Math.pow(1.9, notebookLevel);
+      return {
+        gold: Math.floor(55 * mult),
+        falcon: Math.floor(2 * mult),
+        coal: Math.floor(4 * mult)
+      };
+    }
+
+    // ========== SAUVEGARDE ==========
+    function getSaveData() {
+      return {
+        skills, inventory, gold, hp, maxHp, seconds, toolLevel, alive,
+        huntCountForDamage, huntBoostUntil, minHpReached, stats, instincts, passives,
+        autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone,
+        bagLevel, notebookLevel,
+        quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
+        version: 21, savedAt: Date.now()
+      };
+    }
+
+    function saveGame() {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(getSaveData()));
+      document.getElementById("saveInfo").textContent = "Sauvegardé " + new Date().toLocaleTimeString("fr-FR");
+    }
+
+    function loadGame() {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      try { applySave(JSON.parse(raw)); return true; } catch { return false; }
+    }
+
+    function applySave(data) {
+      skills = data.skills || skills;
+      inventory = data.inventory || inventory;
+      gold = data.gold ?? 20;
+      hp = data.hp ?? 100;
+      maxHp = data.maxHp ?? 100;
+      seconds = data.seconds ?? 0;
+      toolLevel = data.toolLevel ?? 0;
+      alive = data.alive ?? true;
+      huntCountForDamage = data.huntCountForDamage ?? 0;
+      huntBoostUntil = data.huntBoostUntil ?? 0;
+      minHpReached = data.minHpReached ?? 100;
+      stats = data.stats || stats;
+      instincts = data.instincts || instincts;
+      passives = data.passives || passives;
+      autoHunt = data.autoHunt || false;
+      autoCook = data.autoCook || false;
+      autoSell = data.autoSell || false;
+      autoSellThreshold = data.autoSellThreshold ?? 8;
+      autoBuyCoal = data.autoBuyCoal ?? true;
+      currentZone = data.currentZone ?? 0;
+      bagLevel = data.bagLevel ?? 0;
+      notebookLevel = data.notebookLevel ?? 0;
+      updateLimits();
+      for (const k in inventory) if (inventory[k] > invLimit) inventory[k] = invLimit;
+      if (data.quests) data.quests.forEach(sq => {
+        const q = quests.find(x => x.id === sq.id);
+        if (q) q.claimed = sq.claimed;
+      });
+      queue = [];
+    }
+
+    function resetSave() {
+      if (confirm("Tout effacer (y compris les améliorations permanentes) ?")) {
+        localStorage.removeItem(SAVE_KEY);
+        location.reload();
+      }
+    }
+
+    function openExport() {
+      const text = btoa(unescape(encodeURIComponent(JSON.stringify(getSaveData()))));
+      document.getElementById("modalTitle").textContent = "Exporter";
+      document.getElementById("saveText").value = text;
+      document.getElementById("modalActionBtn").textContent = "Copier";
+      document.getElementById("modalActionBtn").onclick = copySave;
+      document.getElementById("exportModal").style.display = "flex";
+    }
+
+    function openImport() {
+      document.getElementById("modalTitle").textContent = "Importer";
+      document.getElementById("saveText").value = "";
+      document.getElementById("modalActionBtn").textContent = "Importer";
+      document.getElementById("modalActionBtn").onclick = doImport;
+      document.getElementById("exportModal").style.display = "flex";
+    }
+
+    function closeModal() { document.getElementById("exportModal").style.display = "none"; }
+
+    function copySave() {
+      document.getElementById("saveText").select();
+      document.execCommand("copy");
+      addLog("Sauvegarde copiée !");
+      closeModal();
+    }
+
+    function doImport() {
+      try {
+        applySave(JSON.parse(decodeURIComponent(escape(atob(document.getElementById("saveText").value.trim())))));
+        saveGame(); addLog("Import réussi !"); closeModal(); render();
+        document.getElementById("deathScreen").style.display = alive ? "none" : "block";
+      } catch { alert("Sauvegarde invalide"); }
+    }
+
+    // ========== CALCULS ==========
+    function getHuntDuration() {
+      const z = getCurrentZone();
+      let base = Math.max(1.4, 5 - (skills.hunting.level-1)*0.32) - toolLevel*0.18;
+      base *= (1 - instincts.huntSpeed/100) * z.difficulty;
+      if (seconds < huntBoostUntil) base *= 0.62;
+      return Math.max(0.8, base);
+    }
+
+    function getCookDuration() {
+      const z = getCurrentZone();
+      let base = Math.max(1.1, 3.5 - (skills.cooking.level-1)*0.22) - toolLevel*0.07;
+      return Math.max(0.9, base * z.difficulty * 0.9);
+    }
+
+    function getHuntYield() {
+      if (skills.hunting.level >= 8) return Math.random() < 0.45 ? 2 : 1;
+      if (skills.hunting.level >= 5) return Math.random() < 0.25 ? 2 : 1;
+      return 1;
+    }
+
+    function getSellPrice() {
+      const z = getCurrentZone();
+      let base = 8 + Math.floor(skills.cooking.level*1.8) + toolLevel*1.4;
+      base = Math.floor(base * (1 + instincts.goldGain/100) * (1 + (z.difficulty-1)*0.55));
+      if (passives.merchant) base = Math.floor(base * 1.18);
+      return base;
+    }
+
+    function getEatHeal() { return 15 + skills.cooking.level*3 + toolLevel; }
+    function getCraftBonus() { return 1 + (skills.crafting.level-1)*0.09; }
+    function getXpMultiplier() {
+      return (1 + instincts.xpGain/100) * (1 + (getCurrentZone().difficulty-1)*0.3);
+    }
+
+    // ========== ACTIONS ==========
+    function addLog(msg) {
+      if (!alive) return;
+      const el = document.getElementById("log");
+      const d = document.createElement("div");
+      d.className = "log-entry";
+      const t = String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+      d.innerHTML = `<time>${t}</time> ${msg}`;
+      el.prepend(d);
+    }
+
+    function canStartJob(id) {
+      if (id === "cook") {
+        if (autoBuyCoal && gold >= COAL_PRICE) return (inventory["Faucon mort"]||0) >= 1;
+        return (inventory["Faucon mort"]||0) >= 1 && (inventory["Charbon"]||0) >= 1;
+      }
+      if (id === "hunt") return (inventory["Faucon mort"]||0) < invLimit;
+      return true;
+    }
+
+    function startJob(id, silent = false) {
+      if (!alive || queue.length >= maxQueue) return false;
+      if (id === "cook") {
+        if ((inventory["Charbon"]||0) < 1) {
+          if (autoBuyCoal && gold >= COAL_PRICE) {
+            gold -= COAL_PRICE; addItem("Charbon",1); stats.coalBought++;
+            if (!silent) addLog("🛒 Achat auto charbon");
+          } else return false;
+        }
+        if ((inventory["Faucon mort"]||0) < 1 || (inventory["Faucon cuit"]||0) >= invLimit) return false;
+        inventory["Faucon mort"]--; inventory["Charbon"]--;
+      }
+      if (id === "hunt" && (inventory["Faucon mort"]||0) >= invLimit) return false;
+
+      const dur = id === "hunt" ? getHuntDuration() : getCookDuration();
+      queue.push({ jobId: id, progress: 0, total: dur });
+      if (!silent) addLog(`→ ${id==="hunt"?"Chasse":"Cuisine"} (${dur.toFixed(1)}s)`);
+      return true;
+    }
+
+    function toggleAuto(type) {
+      if (type === "hunt" && skills.hunting.level >= 6) { autoHunt = !autoHunt; addLog(autoHunt?"Auto-Chasse ON":"Auto-Chasse OFF"); }
+      if (type === "cook" && skills.cooking.level >= 6) { autoCook = !autoCook; addLog(autoCook?"Auto-Cuisine ON":"Auto-Cuisine OFF"); }
+      if (type === "sell") { autoSell = !autoSell; addLog(autoSell?"Auto-Vente ON":"Auto-Vente OFF"); }
+      if (type === "buy") { autoBuyCoal = !autoBuyCoal; addLog(autoBuyCoal?"Auto-Achat ON":"Auto-Achat OFF"); }
+      saveGame(); render();
+    }
+
+    function changeThreshold(v) {
+      autoSellThreshold = Math.max(1, Math.min(99, parseInt(v)||8));
+      saveGame(); render();
+    }
+
+    function gainXP(id, amount) {
+      const s = skills[id];
+      s.xp += Math.floor(amount * getXpMultiplier());
+      while (s.xp >= s.xpToLevel) {
+        s.xp -= s.xpToLevel; s.level++;
+        s.xpToLevel = Math.floor(s.xpToLevel * 1.42);
+        addLog(`🎉 ${s.name} → niveau ${s.level}`);
+        if (id==="hunting" && s.level===6) addLog("⚙️ Auto-Chasse débloquée");
+        if (id==="cooking" && s.level===6) addLog("⚙️ Auto-Cuisine débloquée");
+      }
+    }
+
+    function sellFalcon(silent=false) {
+      if (!alive || (inventory["Faucon cuit"]||0)<1) return;
+      inventory["Faucon cuit"]--;
+      const price = getSellPrice();
+      gold += price; stats.sold++;
+      if (!silent) addLog(`💰 +${price} or`);
+    }
+
+    function eatFalcon() {
+      if (!alive || (inventory["Faucon cuit"]||0)<1) return;
+      inventory["Faucon cuit"]--;
+      const heal = getEatHeal();
+      hp = Math.min(maxHp, hp + heal);
+      huntBoostUntil = seconds + 26 + Math.floor(skills.crafting.level*1.4);
+      gainXP("crafting", 3);
+      addLog(`🍖 +${heal} PV`);
+      saveGame(); render();
+    }
+
+    function buyCoal() {
+      if (!alive || gold < COAL_PRICE || (inventory["Charbon"]||0) >= invLimit) return;
+      gold -= COAL_PRICE; addItem("Charbon",1); stats.coalBought++;
+      addLog("🛒 +1 Charbon"); saveGame(); render();
+    }
+
+    function craft(id) {
+      if (!alive) return;
+      const bonus = getCraftBonus();
+
+      if (id === "bait") {
+        if ((inventory["Faucon cuit"]||0) < 1) return;
+        inventory["Faucon cuit"]--;
+        const dur = Math.floor((40 + skills.hunting.level) * bonus);
+        huntBoostUntil = seconds + dur;
+        gainXP("crafting", 14); stats.crafted++; stats.baitsCrafted++;
+        addLog(`🎣 Appât (${dur}s)`);
+      }
+      if (id === "ration") {
+        if ((inventory["Faucon cuit"]||0) < 2 || (inventory["Charbon"]||0) < 1) return;
+        inventory["Faucon cuit"] -= 2; inventory["Charbon"]--;
+        const heal = Math.floor(30 * bonus) + toolLevel;
+        const g = Math.floor(8 * bonus);
+        hp = Math.min(maxHp, hp + heal); gold += g;
+        gainXP("crafting", 20); stats.crafted++;
+        addLog(`🍲 +${heal} PV +${g} or`);
+      }
+      if (id === "knife") {
+        if (gold < 25 || (inventory["Charbon"]||0) < 3) return;
+        gold -= 25; inventory["Charbon"] -= 3;
+        toolLevel++; gainXP("crafting", 32); stats.crafted++;
+        addLog(`🔪 Outil niveau ${toolLevel}`);
+      }
+
+      // Améliorations permanentes
+      if (id === "bag") {
+        if (bagLevel >= MAX_BAG) return;
+        const cost = getBagCost();
+        if (gold < cost.gold || (inventory["Faucon cuit"]||0) < cost.falcon || (inventory["Charbon"]||0) < cost.coal) return;
+        gold -= cost.gold;
+        inventory["Faucon cuit"] -= cost.falcon;
+        inventory["Charbon"] -= cost.coal;
+        bagLevel++;
+        updateLimits();
+        gainXP("crafting", 35); stats.crafted++;
+        addLog(`🎒 Sacoche permanente ! Inventaire max : ${invLimit} (niveau ${bagLevel}/${MAX_BAG})`);
+      }
+      if (id === "notebook") {
+        if (notebookLevel >= MAX_NOTEBOOK) return;
+        const cost = getNotebookCost();
+        if (gold < cost.gold || (inventory["Faucon cuit"]||0) < cost.falcon || (inventory["Charbon"]||0) < cost.coal) return;
+        gold -= cost.gold;
+        inventory["Faucon cuit"] -= cost.falcon;
+        inventory["Charbon"] -= cost.coal;
+        notebookLevel++;
+        updateLimits();
+        gainXP("crafting", 38); stats.crafted++;
+        addLog(`📓 Carnet permanent ! File max : ${maxQueue} (niveau ${notebookLevel}/${MAX_NOTEBOOK})`);
+      }
+      saveGame(); render();
+    }
+
+    function claimQuest(id) {
+      const q = quests.find(x => x.id === id);
+      if (!q || q.claimed || q.progress() < q.target) return;
+      q.claimed = true;
+      if (q.reward.gold) gold += q.reward.gold;
+      if (q.reward.coal) addItem("Charbon", q.reward.coal);
+      addLog(`🏆 Quête terminée : ${q.name}`);
+      saveGame(); render();
+    }
+
+    function die() {
+      alive = false; queue = []; autoHunt = false; autoCook = false;
+      const gained = {
+        huntSpeed: Math.floor(stats.hunted/5) + currentZone,
+        goldGain: Math.floor(stats.sold/3) + currentZone,
+        maxHpBonus: Math.floor(seconds/55),
+        xpGain: Math.floor((skills.hunting.level + skills.cooking.level + skills.crafting.level)/2),
+        startCoal: Math.floor(stats.crafted/2)
+      };
+      instincts.huntSpeed += gained.huntSpeed;
+      instincts.goldGain += gained.goldGain;
+      instincts.maxHpBonus += gained.maxHpBonus;
+      instincts.xpGain += gained.xpGain;
+      instincts.startCoal += gained.startCoal;
+      instincts.totalPoints += Object.values(gained).reduce((a,b)=>a+b,0);
+
+      document.getElementById("survivalTime").textContent = String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+      document.getElementById("deathStats").innerHTML = `
+        <p>Zone : <strong>${getCurrentZone().name}</strong></p>
+        <p>Chassés : ${stats.hunted} | Cuisinés : ${stats.cooked} | Vendus : ${stats.sold}</p>
+        <p>PV min : ${minHpReached}</p>
+        <p>Sacoches permanentes : ${bagLevel} | Carnets : ${notebookLevel}</p>`;
+      document.getElementById("newInstincts").innerHTML = `
+        <p>+${gained.huntSpeed}% Vitesse chasse</p>
+        <p>+${gained.goldGain}% Or</p>
+        <p>+${gained.maxHpBonus} PV max</p>
+        <p>+${gained.xpGain}% XP</p>
+        <p>+${gained.startCoal} Charbon départ</p>`;
+      document.getElementById("deathScreen").style.display = "block";
+      saveGame();
+    }
+
+    function reincarnate() {
+      // Les bagLevel et notebookLevel sont CONSERVÉS (permanents)
+      skills = {
+        hunting: { name: "Chasse", level: 1, xp: 0, xpToLevel: 80 },
+        cooking: { name: "Cuisine", level: 1, xp: 0, xpToLevel: 80 },
+        crafting: { name: "Artisanat", level: 1, xp: 0, xpToLevel: 80 }
+      };
+      updateLimits();
+      let startCoal = Math.min(invLimit, 3 + instincts.startCoal);
+      let startGold = 20;
+      if (passives.betterStart) { startCoal = Math.min(invLimit, startCoal+2); startGold += 12; }
+      inventory = { "Faucon mort": 0, "Faucon cuit": 0, "Charbon": startCoal };
+      gold = startGold;
+      maxHp = 100 + instincts.maxHpBonus + (passives.survivor ? 22 : 0);
+      hp = maxHp; minHpReached = maxHp;
+      seconds = 0; queue = []; huntBoostUntil = 0; toolLevel = 0; huntCountForDamage = 0;
+      autoHunt = false; autoCook = false; currentZone = 0;
+      stats = { hunted:0, cooked:0, sold:0, crafted:0, baitsCrafted:0, coalBought:0 };
+      quests = createQuests();
+      alive = true;
+      document.getElementById("deathScreen").style.display = "none";
+      document.getElementById("log").innerHTML = "";
+      addLog(`🧬 Réincarnation – Sacoches (${bagLevel}) et Carnets (${notebookLevel}) conservés`);
+      saveGame(); render();
+    }
+
+    function tick() {
+      if (!alive) return;
+      seconds++;
+      document.getElementById("time").textContent = String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+
+      const z = getCurrentZone();
+      if (seconds % 15 === 0) {
+        hp = Math.max(0, hp - z.hpLoss);
+        if (hp < minHpReached) minHpReached = hp;
+        if (hp <= 0) { die(); return; }
+      }
+
+      if (autoSell) while ((inventory["Faucon cuit"]||0) > autoSellThreshold) sellFalcon(true);
+      if (autoHunt && queue.length < maxQueue) startJob("hunt", true);
+      if (autoCook && queue.length < maxQueue) startJob("cook", true);
+
+      if (queue.length > 0) {
+        const a = queue[0];
+        a.progress += 1;
+        if (a.progress >= a.total) {
+          if (a.jobId === "hunt") {
+            const qty = getHuntYield();
+            const added = addItem("Faucon mort", qty);
+            stats.hunted += added;
+            gainXP("hunting", 12 + skills.hunting.level);
+            huntCountForDamage++;
+            const lose = !(passives.toughSkin && huntCountForDamage % 2 === 1);
+            if (lose) {
+              hp = Math.max(0, hp - z.hpLoss);
+              if (hp < minHpReached) minHpReached = hp;
+              addLog(`✓ +${added} Faucon mort (−${z.hpLoss} PV)`);
+            } else addLog(`✓ +${added} Faucon mort (Peau dure)`);
+            if (hp <= 0) { queue.shift(); die(); return; }
+          } else {
+            if (addItem("Faucon cuit", 1)) {
+              stats.cooked++;
+              let xp = 9 + skills.cooking.level;
+              if (passives.efficientCook) xp += 6;
+              gainXP("cooking", xp);
+              addLog("✓ +1 Faucon cuit");
+            }
+          }
+          queue.shift();
+        }
+      }
+      if (seconds % 5 === 0) saveGame();
+      render();
+    }
+
+    function render() {
+      if (!alive) return;
+      document.getElementById("currentZoneName").textContent = getCurrentZone().name;
+      document.getElementById("invLimitLabel").textContent = `(max ${invLimit})`;
+
+      document.getElementById("skills").innerHTML = Object.values(skills).map(s => {
+        const pct = Math.min(100, (s.xp/s.xpToLevel)*100);
+        return `<div class="skill-row"><div style="flex:1"><strong>${s.name}</strong> Nv.${s.level}
+          <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div></div>
+          <span>${s.xp}/${s.xpToLevel}</span></div>`;
+      }).join("");
+
+      const canH = canStartJob("hunt") && queue.length < maxQueue;
+      const canC = canStartJob("cook") && queue.length < maxQueue;
+      document.getElementById("jobs").innerHTML = `
+        <div class="job-row">
+          <div><strong>Chasser un faucon</strong><br><span class="bonus">${getHuntDuration().toFixed(1)}s</span>
+            ${skills.hunting.level>=6?`<div class="auto-label">Auto débloqué</div>`:`<div class="auto-label">Auto au nv.6</div>`}</div>
+          <div style="display:flex;gap:6px">
+            <button ${canH?"":"disabled"} onclick="startJob('hunt')">Lancer</button>
+            ${skills.hunting.level>=6?`<button class="${autoHunt?"auto-on":"auto-off"}" onclick="toggleAuto('hunt')">${autoHunt?"ON":"OFF"}</button>`:""}
+          </div>
+        </div>
+        <div class="job-row">
+          <div><strong>Cuisiner un faucon</strong><br><span class="bonus">${getCookDuration().toFixed(1)}s</span>
+            ${skills.cooking.level>=6?`<div class="auto-label">Auto débloqué</div>`:`<div class="auto-label">Auto au nv.6</div>`}</div>
+          <div style="display:flex;gap:6px">
+            <button ${canC?"":"disabled"} onclick="startJob('cook')">Lancer</button>
+            ${skills.cooking.level>=6?`<button class="${autoCook?"auto-on":"auto-off"}" onclick="toggleAuto('cook')">${autoCook?"ON":"OFF"}</button>`:""}
+          </div>
+        </div>`;
+
+      const cooked = inventory["Faucon cuit"]||0;
+      const coal = inventory["Charbon"]||0;
+      const dead = inventory["Faucon mort"]||0;
+      document.getElementById("inventory").innerHTML = `
+        <div class="inv-row"><span>Faucon mort</span><span class="${dead>=invLimit?"full":""}">${dead}/${invLimit}</span></div>
+        <div class="inv-row"><span>Faucon cuit</span><span class="${cooked>=invLimit?"full":""}">${cooked}/${invLimit}</span></div>
+        <div class="action-row">
+          <button class="sell" ${cooked<1?"disabled":""} onclick="sellFalcon()">Vendre (${getSellPrice()})</button>
+          <button class="eat" ${cooked<1?"disabled":""} onclick="eatFalcon()">Manger</button>
+        </div>
+        <div class="auto-row" style="margin-top:8px">
+          <div><strong>Vente auto</strong><br><span class="bonus">Seuil </span>
+            <input type="number" min="1" max="99" value="${autoSellThreshold}" onchange="changeThreshold(this.value)"></div>
+          <button class="${autoSell?"auto-on":"auto-off"}" onclick="toggleAuto('sell')">${autoSell?"ON":"OFF"}</button>
+        </div>
+        <div class="inv-row"><span>Charbon</span><span class="${coal>=invLimit?"full":""}">${coal}/${invLimit}</span></div>
+        <div class="action-row">
+          <button class="buy" ${gold<COAL_PRICE||coal>=invLimit?"disabled":""} onclick="buyCoal()">Acheter (${COAL_PRICE})</button>
+        </div>
+        <div class="auto-row">
+          <div><strong>Achat auto charbon</strong></div>
+          <button class="${autoBuyCoal?"auto-on":"auto-off"}" onclick="toggleAuto('buy')">${autoBuyCoal?"ON":"OFF"}</button>
+        </div>`;
+
+      document.getElementById("queueCount").textContent = `(${queue.length}/${maxQueue})`;
+      const qEl = document.getElementById("queue");
+      if (!queue.length) qEl.innerHTML = "<em style='color:#777'>File vide</em>";
+      else qEl.innerHTML = queue.map((a,i) => {
+        const name = a.jobId==="hunt"?"Chasser":"Cuisiner";
+        const pct = Math.min(100, Math.floor((a.progress/a.total)*100));
+        const rem = Math.max(0, Math.ceil(a.total-a.progress));
+        return `<div class="queue-item ${i===0?"running":""}">
+          <div><strong>${i===0?"▶ ":""}${name}</strong>
+          ${i===0?`<div style="font-size:0.75rem;color:#a5d6a7">En cours • ${rem}s</div>`:""}</div>
+          <span>${pct}%</span></div>
+          <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>`;
+      }).join("");
+
+      // ========== ARTISANAT ==========
+      const bagCost = getBagCost();
+      const noteCost = getNotebookCost();
+      const canBag = bagLevel < MAX_BAG && gold >= bagCost.gold && cooked >= bagCost.falcon && coal >= bagCost.coal;
+      const canNote = notebookLevel < MAX_NOTEBOOK && gold >= noteCost.gold && cooked >= noteCost.falcon && coal >= noteCost.coal;
+
+      document.getElementById("crafting").innerHTML = `
+        <div style="margin-bottom:6px;font-size:0.78rem;color:#81c784">Bonus artisanat : +${Math.floor((getCraftBonus()-1)*100)}%</div>
+
+        <div class="craft-row">
+          <div><strong>Appât de chasse</strong><br><span class="bonus">1 Faucon cuit</span></div>
+          <button class="craft" ${cooked<1?"disabled":""} onclick="craft('bait')">Fabriquer</button>
+        </div>
+        <div class="craft-row">
+          <div><strong>Ration de survie</strong><br><span class="bonus">2 Faucons + 1 Charbon</span></div>
+          <button class="craft" ${cooked<2||coal<1?"disabled":""} onclick="craft('ration')">Fabriquer</button>
+        </div>
+        <div class="craft-row">
+          <div><strong>Couteau de chasseur</strong><br><span class="bonus">25 or + 3 Charbon</span></div>
+          <button class="craft" ${gold<25||coal<3?"disabled":""} onclick="craft('knife')">Fabriquer</button>
+        </div>
+
+        <div style="margin:12px 0 6px;font-size:0.82rem;color:#ce93d8">Améliorations permanentes</div>
+
+        <div class="craft-row">
+          <div>
+            <strong>Sacoche renforcée</strong> <span class="perm">(permanent)</span><br>
+            <span class="bonus">${bagCost.gold} or + ${bagCost.falcon} Faucons + ${bagCost.coal} Charbon</span><br>
+            <span class="bonus">Niveau ${bagLevel}/${MAX_BAG} → Inventaire ${invLimit}</span>
+          </div>
+          <button class="craft" ${canBag?"":"disabled"} onclick="craft('bag')">
+            ${bagLevel >= MAX_BAG ? "MAX" : "Fabriquer"}
+          </button>
+        </div>
+        <div class="craft-row">
+          <div>
+            <strong>Carnet d'expédition</strong> <span class="perm">(permanent)</span><br>
+            <span class="bonus">${noteCost.gold} or + ${noteCost.falcon} Faucons + ${noteCost.coal} Charbon</span><br>
+            <span class="bonus">Niveau ${notebookLevel}/${MAX_NOTEBOOK} → File ${maxQueue}</span>
+          </div>
+          <button class="craft" ${canNote?"":"disabled"} onclick="craft('notebook')">
+            ${notebookLevel >= MAX_NOTEBOOK ? "MAX" : "Fabriquer"}
+          </button>
+        </div>`;
+
+      // Quêtes
+      const visible = quests.filter(q => q.type !== "environment" || q.zone === currentZone);
+      document.getElementById("quests").innerHTML = visible.map(q => {
+        const prog = Math.min(q.progress(), q.target);
+        const done = prog >= q.target;
+        const cat = q.type==="production"?"Production":q.type==="survival"?"Survie":"Environnement";
+        const status = q.claimed ? `<span class="quest-done">✓</span>` :
+                       done ? `<button class="claim" onclick="claimQuest('${q.id}')">Réclamer</button>` :
+                       `<span>${prog}/${q.target}</span>`;
+        return `<div class="quest-row"><div><span class="quest-cat">${cat}</span><br><strong>${q.name}</strong><br><span class="bonus">${q.desc}</span></div>${status}</div>`;
+      }).join("");
+
+      // Zones
+      document.getElementById("zones").innerHTML = zones.map(z => {
+        const isCur = z.id === currentZone;
+        const canGo = canUnlockZone(z.id);
+        let req = "";
+        if (z.unlock) {
+          const p = [];
+          if (z.unlock.hunting) p.push(`Chasse ${z.unlock.hunting}`);
+          if (z.unlock.cooking) p.push(`Cuisine ${z.unlock.cooking}`);
+          if (z.unlock.crafting) p.push(`Artisanat ${z.unlock.crafting}`);
+          if (z.unlock.instincts) p.push(`${z.unlock.instincts} Instincts`);
+          req = p.join(" + ");
+        }
+        return `<div class="zone-row ${isCur?"current-zone":""}">
+          <div><strong>${z.name}</strong> ${isCur?"(actuelle)":""}
+            <div class="bonus">${z.desc}</div>
+            ${!isCur && req && !canGo ? `<div style="font-size:0.72rem;color:#ef9a9a">${req}</div>`:""}
+            <div style="font-size:0.72rem;color:#90caf9">x${z.difficulty} • −${z.hpLoss} PV</div>
+          </div>
+          ${isCur?"<span>✓</span>":canGo?`<button class="zone" onclick="travelToZone(${z.id})">Voyager</button>`:"<span class='locked-zone'>🔒</span>"}
+        </div>`;
+      }).join("");
+
+      document.getElementById("passives").innerHTML = `
+        <div class="passive-row"><span>Peau dure</span><span class="${passives.toughSkin?"passive-unlocked":"passive-locked"}">${passives.toughSkin?"✓":"🔒"}</span></div>
+        <div class="passive-row"><span>Cuisine efficace</span><span class="${passives.efficientCook?"passive-unlocked":"passive-locked"}">${passives.efficientCook?"✓":"🔒"}</span></div>
+        <div class="passive-row"><span>Marchand</span><span class="${passives.merchant?"passive-unlocked":"passive-locked"}">${passives.merchant?"✓":"🔒"}</span></div>
+        <div class="passive-row"><span>Bon départ</span><span class="${passives.betterStart?"passive-unlocked":"passive-locked"}">${passives.betterStart?"✓":"🔒"}</span></div>
+        <div class="passive-row"><span>Survivant</span><span class="${passives.survivor?"passive-unlocked":"passive-locked"}">${passives.survivor?"✓":"🔒"}</span></div>`;
+
+      document.getElementById("gold").textContent = gold;
+      document.getElementById("hp").textContent = hp;
+      document.getElementById("maxHp").textContent = maxHp;
+      document.getElementById("toolLevel").textContent = toolLevel;
+      document.getElementById("instinctPoints").textContent = instincts.totalPoints;
+      document.getElementById("huntBonus").textContent = seconds < huntBoostUntil ? "x1.6" : "x1.0";
+    }
+
+    // Démarrage
+    updateLimits();
+    if (loadGame()) addLog("Sauvegarde chargée.");
+    else addLog("Bienvenue. Les Sacoches et Carnets sont maintenant permanents et à coût croissant.");
+    if (!alive) document.getElementById("deathScreen").style.display = "block";
+    render();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>
