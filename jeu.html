@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Faucon Idle – v26 (Quêtes par palier de zone)</title>
+  <title>Faucon Idle – v27 (Fin de run)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { -webkit-text-size-adjust: 100%; }
@@ -31,6 +31,7 @@
     button.claim { background: #c62828; }
     button.craft { background: #00838f; }
     button.reset { background: #b71c1c; font-size: 0.75rem; padding: 4px 9px; }
+    button.end-run { background: #bf360c; font-size: 0.75rem; padding: 4px 9px; }
     button.export { background: #1565c0; font-size: 0.75rem; padding: 4px 9px; }
     button.import { background: #6a1b9a; font-size: 0.75rem; padding: 4px 9px; }
     button.auto-on { background: #2e7d32; }
@@ -100,6 +101,7 @@
     <div class="save-info" id="saveInfo">Sauvegarde : —</div>
     <button class="export" onclick="openExport()">Exporter</button>
     <button class="import" onclick="openImport()">Importer</button>
+    <button class="end-run" onclick="endRun()">🏳️ Fin de run</button>
     <button class="reset" onclick="resetSave()">Réinitialiser</button>
   </div>
 
@@ -308,7 +310,7 @@
         autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, questTier, maxZoneReached, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
         bagLevel, notebookLevel,
         quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-        version: 26, savedAt: Date.now()
+        version: 27, savedAt: Date.now()
       };
     }
 
@@ -655,6 +657,12 @@
       if (q.reward.coal) addItem("Charbon", q.reward.coal);
       addLog(`🏆 Quête terminée : ${q.name}`);
       saveGame(); render();
+    }
+
+    function endRun() {
+      if (!alive) return;
+      if (!confirm("Terminer la run maintenant ? Tu récupéreras tes instincts gagnés jusqu'ici et tu pourras te réincarner.")) return;
+      die();
     }
 
     function die() {
