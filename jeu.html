@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Faucon Idle – v25 (Interface mobile)</title>
+  <title>Faucon Idle – v26 (Quêtes par palier de zone)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { -webkit-text-size-adjust: 100%; }
@@ -126,7 +126,7 @@
       <div id="crafting"></div>
     </div>
     <div class="panel">
-      <h2>📜 Quêtes d'expédition</h2>
+      <h2 id="questsTitle">📜 Quêtes d'expédition</h2>
       <div id="quests"></div>
     </div>
     <div class="panel">
@@ -191,16 +191,24 @@
       { id: 4, name: "Cratère volcanique", desc: "Zone finale.", difficulty: 2.4, hpLoss: 3, unlock: { hunting: 14, cooking: 12, crafting: 10, instincts: 25 } }
     ];
     let currentZone = 0;
+    let questTier = 0;       // palier des quêtes = zone la plus lointaine atteinte dans la run
+    let maxZoneReached = 0;
+    const QUEST_TIERS = ["I", "II", "III", "IV", "V"];
 
-    function createQuests() {
+    // Palier de zone : chaque zone plus lointaine recrée des versions plus dures
+    // des quêtes de production et de survie : objectifs x(1 + palier x 0,5),
+    // récompenses en or x(1 + palier x 0,4). Palier 0 = x1, palier 4 = x3 / x2,6.
+    function createQuests(tier = 0) {
+      const tgt = base => Math.round(base * (1 + tier * 0.5));
+      const rew = base => Math.round(base * (1 + tier * 0.4));
       return [
-        { id: "p1", type: "production", name: "Chasseur débutant", desc: "Chasse 15 faucons", target: 15, progress: () => stats.hunted, reward: { gold: 35 }, claimed: false },
-        { id: "p2", type: "production", name: "Cuisinier productif", desc: "Cuisine 12 faucons", target: 12, progress: () => stats.cooked, reward: { gold: 40 }, claimed: false },
-        { id: "p3", type: "production", name: "Marchand en herbe", desc: "Vends 10 faucons", target: 10, progress: () => stats.sold, reward: { gold: 45 }, claimed: false },
-        { id: "p4", type: "production", name: "Artisan appliqué", desc: "Fabrique 5 objets", target: 5, progress: () => stats.crafted, reward: { gold: 40, coal: 2 }, claimed: false },
-        { id: "s1", type: "survival", name: "Tenace", desc: "Survis 5 minutes", target: 300, progress: () => seconds, reward: { gold: 50 }, claimed: false },
-        { id: "s2", type: "survival", name: "Prudent", desc: "Reste 3 minutes au-dessus de 40 PV", target: 180, progress: () => stats.secondsAbove40, reward: { gold: 50 }, claimed: false },
-        { id: "s3", type: "survival", name: "Ambitieux", desc: "Atteins 100 or en une run", target: 100, progress: () => gold, reward: { gold: 40 }, claimed: false },
+        { id: "p1", type: "production", tier, name: "Chasseur débutant", desc: `Chasse ${tgt(15)} faucons`, target: tgt(15), progress: () => stats.hunted, reward: { gold: rew(35) }, claimed: false },
+        { id: "p2", type: "production", tier, name: "Cuisinier productif", desc: `Cuisine ${tgt(12)} faucons`, target: tgt(12), progress: () => stats.cooked, reward: { gold: rew(40) }, claimed: false },
+        { id: "p3", type: "production", tier, name: "Marchand en herbe", desc: `Vends ${tgt(10)} faucons`, target: tgt(10), progress: () => stats.sold, reward: { gold: rew(45) }, claimed: false },
+        { id: "p4", type: "production", tier, name: "Artisan appliqué", desc: `Fabrique ${tgt(5)} objets`, target: tgt(5), progress: () => stats.crafted, reward: { gold: rew(40), coal: 2 }, claimed: false },
+        { id: "s1", type: "survival", tier, name: "Tenace", desc: `Survis ${Math.round(tgt(300)/60)} minutes`, target: tgt(300), progress: () => seconds, reward: { gold: rew(50) }, claimed: false },
+        { id: "s2", type: "survival", tier, name: "Prudent", desc: `Reste ${Math.round(tgt(180)/60)} minutes au-dessus de 40 PV`, target: tgt(180), progress: () => stats.secondsAbove40, reward: { gold: rew(50) }, claimed: false },
+        { id: "s3", type: "survival", tier, name: "Ambitieux", desc: `Atteins ${tgt(100)} or en une run`, target: tgt(100), progress: () => gold, reward: { gold: rew(40) }, claimed: false },
         { id: "e0", type: "environment", zone: 0, name: "Esprit de la Forêt", desc: "Fabrique 3 appâts", target: 3, progress: () => stats.baitsCrafted, reward: { gold: 30 }, claimed: false },
         { id: "e1", type: "environment", zone: 1, name: "Brumes des Collines", desc: "Vends 12 faucons", target: 12, progress: () => stats.sold, reward: { gold: 50 }, claimed: false },
         { id: "e2", type: "environment", zone: 2, name: "Survivant des Marais", desc: "Cuisine 10 faucons sans mourir", target: 10, progress: () => stats.cooked, reward: { gold: 60 }, claimed: false },
@@ -246,7 +254,15 @@
     function travelToZone(id) {
       if (id === currentZone || (id > currentZone && !canUnlockZone(id))) return;
       currentZone = id;
-      addLog(`🗺️ Entrée dans : ${zones[id].name}`);
+      if (id > maxZoneReached) {
+        maxZoneReached = id;
+        questTier = id;
+        quests = createQuests(questTier);  // versions plus dures, à réclamer de nouveau
+        addLog(`🗺️ Entrée dans : ${zones[id].name}`);
+        addLog(`📜 Palier ${QUEST_TIERS[questTier]} — nouvelles quêtes plus dures !`);
+      } else {
+        addLog(`🗺️ Entrée dans : ${zones[id].name}`);
+      }
       saveGame(); render();
     }
 
@@ -289,10 +305,10 @@
       return {
         skills, inventory, gold, hp, maxHp, seconds, toolLevel, alive,
         huntCountForDamage, huntBoostUntil, minHpReached, stats, instincts, passives,
-        autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
+        autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, questTier, maxZoneReached, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
         bagLevel, notebookLevel,
         quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-        version: 25, savedAt: Date.now()
+        version: 26, savedAt: Date.now()
       };
     }
 
@@ -336,6 +352,11 @@
       merchantStock = (data.merchantStock && data.merchantStock.length) ? data.merchantStock : [];
       if (!merchantStock.length) rollMerchantStock();
       currentZone = data.currentZone ?? 0;
+      // Ancienne sauvegarde sans palier : on repart du palier 0 pour ne pas
+      // marquer comme réclamées des versions dures jamais faites.
+      questTier = data.questTier ?? 0;
+      maxZoneReached = data.maxZoneReached ?? currentZone;
+      quests = createQuests(questTier);
       bagLevel = data.bagLevel ?? 0;
       notebookLevel = data.notebookLevel ?? 0;
       updateLimits();
@@ -684,7 +705,7 @@
       maxHp = 100 + instincts.maxHpBonus + (passives.survivor ? 22 : 0);
       hp = maxHp; minHpReached = maxHp;
       seconds = 0; queue = []; huntBoostUntil = 0; toolLevel = 0; huntCountForDamage = 0; goldenCharm = 0; xpBoostUntil = 0; goldBoostUntil = 0; rollMerchantStock();
-      autoHunt = false; autoCook = false; currentZone = 0;
+      autoHunt = false; autoCook = false; currentZone = 0; questTier = 0; maxZoneReached = 0;
       stats = { hunted:0, cooked:0, sold:0, crafted:0, baitsCrafted:0, coalBought:0, maxGoldNoCoal:0, secondsInZone4:0, secondsAbove40:0 };
       quests = createQuests();
       alive = true;
@@ -862,7 +883,8 @@
           </button>
         </div>`;
 
-      // Quêtes
+      // Quêtes — le palier suit la zone la plus lointaine atteinte dans la run
+      document.getElementById("questsTitle").textContent = `📜 Quêtes d'expédition — Palier ${QUEST_TIERS[questTier]} (${zones[questTier].name})`;
       const visible = quests.filter(q => q.type !== "environment" || q.zone === currentZone);
       document.getElementById("quests").innerHTML = visible.map(q => {
         const prog = Math.min(q.progress(), q.target);
@@ -871,7 +893,7 @@
         const status = q.claimed ? `<span class="quest-done">✓</span>` :
                        done ? `<button class="claim" onclick="claimQuest('${q.id}')">Réclamer</button>` :
                        `<span>${prog}/${q.target}</span>`;
-        return `<div class="quest-row"><div><span class="quest-cat">${cat}</span><br><strong>${q.name}</strong><br><span class="bonus">${q.desc}</span></div>${status}</div>`;
+        return `<div class="quest-row"><div><span class="quest-cat">${cat}</span><br><strong>${q.name}</strong><br><span class="bonus">${q.desc} — Récompense : ${q.reward.gold} or${q.reward.coal ? ` + ${q.reward.coal} charbon` : ""}</span></div>${status}</div>`;
       }).join("");
 
       // Zones
