@@ -11,7 +11,7 @@ function getSaveData() {
     autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, questTier, maxZoneReached, visitedZones, meta, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
     bagLevel, notebookLevel,
     quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-    version: 36, savedAt: Date.now()
+    version: 37, savedAt: Date.now()
   };
 }
 

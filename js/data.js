@@ -12,11 +12,11 @@
 // dangerosité se retrouve dans la difficulté et la perte de PV de la zone :
 // une proie plus dangereuse rapporte donc plus d'or à la vente.
 const zones = [
-  { id: 0, name: "Forêt", desc: "Zone de départ.", difficulty: 1.0, hpLoss: 3, unlock: null, prey: { name: "Faucon", dead: "Faucon mort", cooked: "Faucon cuit" } },
-  { id: 1, name: "Collines brumeuses", desc: "Un peu plus dangereuses.", difficulty: 1.25, hpLoss: 3, unlock: { hunting: 4, instincts: 30 }, prey: { name: "Loup", dead: "Loup mort", cooked: "Loup cuit" } },
-  { id: 2, name: "Marais toxiques", desc: "L'air est lourd.", difficulty: 1.55, hpLoss: 4, unlock: { hunting: 7, cooking: 5, instincts: 70 }, prey: { name: "Serpent", dead: "Serpent mort", cooked: "Serpent cuit" } },
-  { id: 3, name: "Montagnes glaciales", desc: "Froid intense.", difficulty: 1.9, hpLoss: 4, unlock: { hunting: 10, cooking: 8, crafting: 6, instincts: 130 }, prey: { name: "Ours", dead: "Ours mort", cooked: "Ours cuit" } },
-  { id: 4, name: "Cratère volcanique", desc: "Zone finale.", difficulty: 2.4, hpLoss: 5, unlock: { hunting: 14, cooking: 12, crafting: 10, instincts: 200 }, prey: { name: "Dragon", dead: "Dragon mort", cooked: "Dragon cuit" } }
+  { id: 0, name: "Forêt", desc: "Zone de départ.", difficulty: 1.0, hpLoss: 4, unlock: null, prey: { name: "Faucon", dead: "Faucon mort", cooked: "Faucon cuit" } },
+  { id: 1, name: "Collines brumeuses", desc: "Un peu plus dangereuses.", difficulty: 1.25, hpLoss: 4, unlock: { hunting: 4, instincts: 30 }, prey: { name: "Loup", dead: "Loup mort", cooked: "Loup cuit" } },
+  { id: 2, name: "Marais toxiques", desc: "L'air est lourd.", difficulty: 1.55, hpLoss: 5, unlock: { hunting: 7, cooking: 5, instincts: 70 }, prey: { name: "Serpent", dead: "Serpent mort", cooked: "Serpent cuit" } },
+  { id: 3, name: "Montagnes glaciales", desc: "Froid intense.", difficulty: 1.9, hpLoss: 5, unlock: { hunting: 10, cooking: 8, crafting: 6, instincts: 130 }, prey: { name: "Ours", dead: "Ours mort", cooked: "Ours cuit" } },
+  { id: 4, name: "Cratère volcanique", desc: "Zone finale.", difficulty: 2.4, hpLoss: 6, unlock: { hunting: 14, cooking: 12, crafting: 10, instincts: 200 }, prey: { name: "Dragon", dead: "Dragon mort", cooked: "Dragon cuit" } }
 ];
 const QUEST_TIERS = ["I", "II", "III", "IV", "V"];
 

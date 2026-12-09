@@ -12,8 +12,10 @@ function tick() {
   if (hp >= 40) stats.secondsAbove40++;
   if (currentZone === 4) stats.secondsInZone4++;
   if (stats.coalBought === 0) stats.maxGoldNoCoal = Math.max(stats.maxGoldNoCoal, gold);
+  // v37 (lot validé) : le drain passif monte avec la durée de la run
+  // (+1 PV toutes les 90 s) — aucune run ne peut durer indéfiniment.
   if (seconds % HP_LOSS_INTERVAL === 0) {
-    hp = Math.max(0, hp - z.hpLoss);
+    hp = Math.max(0, hp - z.hpLoss - Math.floor(seconds/90));
     if (hp < minHpReached) minHpReached = hp;
     if (hp <= 0) { die(); return; }
   }

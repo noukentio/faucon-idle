@@ -58,14 +58,20 @@ La progression entre zones est à sens unique : une fois une zone quittée, on
 ne peut plus y retourner chasser — ses proies, déjà dans l'inventaire, restent
 vendables, mangeables et utilisables en artisanat.
 
-## Difficulté (v36)
+## Difficulté (v37 — lot validé après calibration)
 Le départ est volontairement dur : les PV fondent vite (perte passive toutes
-les 10 s, −3 PV par chasse en Forêt) et manger ne compense plus la chasse.
-Une première run dure quelques minutes, puis la mort rapporte des instincts
-(+PV max, +vitesse, +or, +XP, +charbon de départ) qui rendent la run suivante
-plus solide. Les zones exigent beaucoup d'instincts cumulés (30 / 70 / 130 /
-200) : il faut plusieurs morts pour avancer, et mourir plus loin rapporte plus
-de PV max. Les passifs (Peau dure, Survivant), les rations du marchand et les
-améliorations d'outils sont les leviers pour tenir plus longtemps. Mourir ou finir la
+les 8 s, −4 PV par chasse en Forêt) et manger ne compense plus la chasse
+(repas plafonné à 10 PV). Le drain passif monte avec la durée de la run
+(+1 PV toutes les 90 s) : aucune run ne peut durer indéfiniment, même en
+mangeant régulièrement. Une première run dure environ 2 minutes, puis la mort
+rapporte des instincts (+PV max, +vitesse, +or, +XP, +charbon de départ) qui
+rendent la run suivante plus solide. Les zones exigent beaucoup d'instincts
+cumulés (30 / 70 / 130 / 200) : il faut plusieurs morts pour avancer
+(Collines en 3-4 morts, Marais en 5-7), et mourir plus loin rapporte plus de
+PV max. Les passifs (Peau dure, Survivant), les rations du marchand et les
+améliorations d'outils sont les leviers pour tenir plus longtemps.
+Point de vigilance mesuré : vers les runs 6 à 8, les parties s'allongent de
+nouveau une fois les instincts accumulés — si le jeu réel le confirme, le pas
+suivant est de resserrer le drain à un palier toutes les 60 s. Mourir ou finir la
 run rapporte des instincts permanents ; l'objectif à long terme est de devenir
 la Légende du Faucon.
