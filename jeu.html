@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Faucon Idle – v27 (Fin de run)</title>
+  <title>Faucon Idle – v28 (Passifs déblocables)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { -webkit-text-size-adjust: 100%; }
@@ -240,6 +240,27 @@
     let instincts = { huntSpeed: 0, goldGain: 0, maxHpBonus: 0, xpGain: 0, startCoal: 0, totalPoints: 0 };
     let passives = { toughSkin: false, betterStart: false, efficientCook: false, merchant: false, survivor: false };
 
+    // Passifs permanents : une fois débloqués, ils sont conservés d'une run à
+    // l'autre. Chaque condition se fait en une seule run.
+    const PASSIVE_DEFS = [
+      { key: "toughSkin",     name: "Peau dure",        effect: "1 chasse sur 2 ne fait pas perdre de PV", condition: () => stats.hunted >= 40,              label: "Chasse 40 faucons en une run" },
+      { key: "efficientCook", name: "Cuisine efficace", effect: "+6 XP par faucon cuisiné",              condition: () => stats.cooked >= 25,              label: "Cuisine 25 faucons en une run" },
+      { key: "merchant",      name: "Marchand",         effect: "+18 % prix de vente",                   condition: () => stats.sold >= 30,                label: "Vends 30 faucons en une run" },
+      { key: "betterStart",   name: "Bon départ",       effect: "+2 charbon et +12 or au départ",        condition: () => skills.crafting.level >= 5,      label: "Atteins le niveau 5 en Artisanat" },
+      { key: "survivor",      name: "Survivant",        effect: "+22 PV max",                            condition: () => seconds >= 600,                  label: "Survis 10 minutes en une run" }
+    ];
+
+    function checkPassives() {
+      let unlocked = false;
+      for (const def of PASSIVE_DEFS) {
+        if (!passives[def.key] && def.condition()) {
+          passives[def.key] = true; unlocked = true;
+          addLog(`🛡️ Passif débloqué : ${def.name} — ${def.effect}`);
+        }
+      }
+      if (unlocked) saveGame();
+    }
+
     function getCurrentZone() { return zones[currentZone]; }
 
     function canUnlockZone(id) {
@@ -310,7 +331,7 @@
         autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, questTier, maxZoneReached, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
         bagLevel, notebookLevel,
         quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-        version: 27, savedAt: Date.now()
+        version: 28, savedAt: Date.now()
       };
     }
 
@@ -772,6 +793,7 @@
           queue.shift();
         }
       }
+      checkPassives();
       if (seconds % 5 === 0) saveGame();
       render();
     }
@@ -939,12 +961,8 @@
           <button class="buy" ${gold<20?"disabled":""} onclick="rerollMerchant()">Rafraîchir</button>
         </div>`;
 
-      document.getElementById("passives").innerHTML = `
-        <div class="passive-row"><span>Peau dure</span><span class="${passives.toughSkin?"passive-unlocked":"passive-locked"}">${passives.toughSkin?"✓":"🔒"}</span></div>
-        <div class="passive-row"><span>Cuisine efficace</span><span class="${passives.efficientCook?"passive-unlocked":"passive-locked"}">${passives.efficientCook?"✓":"🔒"}</span></div>
-        <div class="passive-row"><span>Marchand</span><span class="${passives.merchant?"passive-unlocked":"passive-locked"}">${passives.merchant?"✓":"🔒"}</span></div>
-        <div class="passive-row"><span>Bon départ</span><span class="${passives.betterStart?"passive-unlocked":"passive-locked"}">${passives.betterStart?"✓":"🔒"}</span></div>
-        <div class="passive-row"><span>Survivant</span><span class="${passives.survivor?"passive-unlocked":"passive-locked"}">${passives.survivor?"✓":"🔒"}</span></div>`;
+      document.getElementById("passives").innerHTML = PASSIVE_DEFS.map(def => `
+        <div class="passive-row"><div><strong>${def.name}</strong><br><span class="bonus">${def.effect}</span><br><span style="font-size:0.72rem;color:#888">${passives[def.key] ? "Débloqué" : "🔒 " + def.label}</span></div><span class="${passives[def.key]?"passive-unlocked":"passive-locked"}">${passives[def.key]?"✓":"🔒"}</span></div>`).join("");
 
       document.getElementById("gold").textContent = gold;
       document.getElementById("hp").textContent = hp;
