@@ -1,0 +1,82 @@
+/* style.css — Toute la mise en forme de Faucon Idle (thème sombre,
+   mise en page responsive : 3 colonnes sur ordinateur, 1 sur mobile). */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { font-family: system-ui, sans-serif; background: #1a1a1e; color: #e0e0e0; padding: 16px; min-height: 100vh; max-width: 1200px; margin: 0 auto; overflow-x: hidden; }
+    button, input, textarea { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    h1 { font-size: 1.4rem; margin-bottom: 12px; color: #8ab4f8; }
+    .top-bar { display: flex; gap: 12px; background: #2a2a30; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 0.86rem; flex-wrap: wrap; align-items: center; }
+    .top-bar > div { cursor: help; }
+    .panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .panel { min-width: 0; overflow-wrap: anywhere; }
+    .panel { background: #25252b; border-radius: 10px; padding: 12px; border: 1px solid #3a3a42; }
+    .panel h2 { font-size: 1.05rem; margin-bottom: 10px; color: #a0c4ff; }
+    .skill-row, .job-row, .inv-row, .action-row, .quest-row, .craft-row, .passive-row, .auto-row, .zone-row {
+      display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #333; font-size: 0.86rem; gap: 8px; flex-wrap: wrap;
+    }
+    .skill-row > div, .job-row > div, .inv-row > div, .quest-row > div, .craft-row > div, .zone-row > div { min-width: 0; flex: 1 1 140px; }
+    .bar { height: 5px; background: #333; border-radius: 3px; margin-top: 3px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #4caf50, #8bc34a); width: 0%; transition: width 0.2s; }
+    button { background: #3d5afe; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; min-height: 36px; flex-shrink: 0; }
+    button:hover:not(:disabled) { background: #536dfe; }
+    button:disabled { background: #444 !important; color: #888 !important; cursor: not-allowed; opacity: 0.7; }
+    button.sell { background: #2e7d32; }
+    button.eat { background: #f57c00; }
+    button.buy { background: #6a1b9a; }
+    button.claim { background: #c62828; }
+    button.craft { background: #00838f; }
+    button.reset { background: #b71c1c; font-size: 0.75rem; padding: 4px 9px; }
+    button.end-run { background: #bf360c; font-size: 0.75rem; padding: 4px 9px; }
+    button.export { background: #1565c0; font-size: 0.75rem; padding: 4px 9px; }
+    button.import { background: #6a1b9a; font-size: 0.75rem; padding: 4px 9px; }
+    button.auto-on { background: #2e7d32; }
+    button.auto-off { background: #555; }
+    button.reincarnate { background: #2e7d32; font-size: 1.05rem; padding: 12px 26px; margin-top: 18px; }
+    button.zone { background: #6d4c41; }
+    input[type="number"] { width: 64px; min-height: 36px; padding: 6px; border-radius: 4px; border: 1px solid #555; background: #333; color: #eee; font-size: 1rem; }
+    textarea { width: 100%; height: 90px; background: #1e1e24; color: #ccc; border: 1px solid #444; border-radius: 6px; padding: 8px; font-size: 0.75rem; resize: vertical; }
+    .queue-item { background: #2e2e36; padding: 8px 10px; border-radius: 5px; margin-bottom: 2px; display: flex; justify-content: space-between; align-items: center; }
+    .running { background: #1b5e20; color: #a5d6a7; }
+    .log { background: #1e1e24; border-radius: 8px; padding: 10px; max-height: 160px; overflow-y: auto; font-size: 0.8rem; line-height: 1.4; }
+    .log-entry { margin-bottom: 4px; color: #bbb; }
+    .log-entry time { color: #888; margin-right: 6px; }
+    .bonus { color: #81c784; font-size: 0.76rem; }
+    .quest-done { color: #81c784; }
+    .quest-cat { font-size: 0.72rem; color: #90caf9; }
+    .passive-unlocked { color: #81c784; font-size: 0.8rem; }
+    .passive-locked { color: #777; font-size: 0.8rem; }
+    .save-info { font-size: 0.76rem; color: #90caf9; }
+    .auto-label { font-size: 0.75rem; color: #80cbc4; }
+    .full { color: #ef9a9a; }
+    .current-zone { color: #ffcc80; font-weight: bold; }
+    .locked-zone { color: #777; }
+    .perm { color: #ce93d8; font-size: 0.72rem; }
+
+    @media (max-width: 900px) {
+      .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      body { padding: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+      h1 { font-size: 1.2rem; }
+      .top-bar { position: sticky; top: 0; z-index: 50; gap: 8px; padding: 8px 10px; font-size: 0.82rem; box-shadow: 0 2px 10px rgba(0,0,0,0.4); }
+      .top-bar .save-info { flex-basis: 100%; }
+      .panels { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
+      .panel { padding: 12px 10px; }
+      .panel h2 { font-size: 1rem; }
+      .skill-row, .job-row, .inv-row, .action-row, .quest-row, .craft-row, .passive-row, .auto-row, .zone-row { font-size: 0.9rem; padding: 8px 0; }
+      button { min-height: 44px; padding: 10px 14px; font-size: 0.9rem; }
+      button.reset, button.export, button.import { min-height: 40px; }
+      .queue-item { flex-wrap: wrap; gap: 6px; }
+      .log { max-height: 200px; }
+      textarea { font-size: 0.9rem; }
+      #deathScreen { padding: 20px 12px 0; overflow-y: auto; }
+      #deathScreen .stats, #deathScreen .instincts { max-width: 100%; }
+      button.reincarnate { width: 100%; padding: 14px; }
+      #exportModal .modal-content { width: calc(100% - 20px); padding: 16px; }
+    }
+    #deathScreen { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.93); z-index: 100; color: white; text-align: center; padding-top: 50px; }
+    #deathScreen h2 { font-size: 1.8rem; margin-bottom: 8px; color: #ef5350; }
+    #deathScreen .stats { margin: 16px auto; max-width: 480px; text-align: left; line-height: 1.7; }
+    #deathScreen .instincts { margin: 16px auto; max-width: 480px; background: #1e1e24; padding: 14px; border-radius: 10px; }
+    #exportModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; }
+    #exportModal .modal-content { background: #25252b; padding: 20px; border-radius: 12px; width: 90%; max-width: 560px; }
