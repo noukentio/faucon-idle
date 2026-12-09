@@ -8,10 +8,10 @@ function getSaveData() {
   return {
     skills, inventory, gold, hp, maxHp, seconds, toolLevel, alive,
     huntCountForDamage, huntBoostUntil, minHpReached, stats, instincts, passives,
-    autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, questTier, maxZoneReached, meta, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
+    autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, questTier, maxZoneReached, visitedZones, meta, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
     bagLevel, notebookLevel,
     quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-    version: 34, savedAt: Date.now()
+    version: 35, savedAt: Date.now()
   };
 }
 
@@ -60,6 +60,9 @@ function applySave(data) {
   // marquer comme réclamées des versions dures jamais faites.
   questTier = data.questTier ?? 0;
   maxZoneReached = data.maxZoneReached ?? currentZone;
+  // Ancienne sauvegarde sans historique des visites : on suppose que toutes
+  // les zones jusqu'à la plus lointaine atteinte ont été visitées.
+  visitedZones = data.visitedZones ?? Array.from({ length: maxZoneReached + 1 }, (_, i) => i);
   quests = createQuests(questTier);
   bagLevel = data.bagLevel ?? 0;
   notebookLevel = data.notebookLevel ?? 0;

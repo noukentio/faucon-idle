@@ -209,8 +209,14 @@ function render() {
   }).join("");
 
   // --- Panneau Zones
-  document.getElementById("zones").innerHTML = zones.map(z => {
+  // Progression à sens unique : une zone quittée ne peut pas être revisitée.
+  // Trois états : actuelle (✓), quittée (déjà visitée, plus de retour possible),
+  // jamais visitée (bouton Voyager si débloquée, 🔒 + conditions sinon).
+  document.getElementById("zones").innerHTML =
+    `<div style="margin-bottom:6px;font-size:0.78rem;color:#ffcc80">Sens unique : une zone quittée ne peut pas être revisitée — ses proies restent utilisables, mais ne peuvent plus être chassées.</div>` +
+    zones.map(z => {
     const isCur = z.id === currentZone;
+    const isPast = visitedZones.includes(z.id) && !isCur;
     const canGo = canUnlockZone(z.id);
     let req = "";
     if (z.unlock) {
@@ -222,12 +228,13 @@ function render() {
       req = p.join(" + ");
     }
     return `<div class="zone-row ${isCur?"current-zone":""}">
-      <div><strong>${z.name}</strong> ${isCur?"(actuelle)":""}
+      <div><strong>${z.name}</strong> ${isCur?"(actuelle)":isPast?"(quittée)":""}
         <div class="bonus">${z.desc}</div>
-        ${!isCur && req && !canGo ? `<div style="font-size:0.72rem;color:#ef9a9a">${req}</div>`:""}
+        ${!isCur && !isPast && req && !canGo ? `<div style="font-size:0.72rem;color:#ef9a9a">${req}</div>`:""}
+        ${isPast ? `<div style="font-size:0.72rem;color:#ef9a9a">Sens unique — proie non chassable ici</div>`:""}
         <div style="font-size:0.72rem;color:#90caf9">x${z.difficulty} • −${z.hpLoss} PV • Proie : ${z.prey.name}</div>
       </div>
-      ${isCur?"<span>✓</span>":canGo?`<button class="zone" onclick="travelToZone(${z.id})">Voyager</button>`:"<span class='locked-zone'>🔒</span>"}
+      ${isCur?"<span>✓</span>":isPast?"<span class='locked-zone'>Quittée</span>":canGo?`<button class="zone" onclick="travelToZone(${z.id})">Voyager</button>`:"<span class='locked-zone'>🔒</span>"}
     </div>`;
   }).join("");
 

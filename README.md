@@ -53,6 +53,9 @@ les mêmes variables globales (`config` → `données` → `état` → `logique`
 Chasser la proie de chaque zone, la cuisiner, la vendre, fabriquer des
 outils et progresser de zone en zone (Forêt → Cratère volcanique). Chaque
 zone a sa propre proie, de plus en plus dangereuse : Faucon, Loup, Serpent,
-Ours, Dragon — une proie plus dangereuse rapporte plus d'or à la vente. Mourir ou finir la
+Ours, Dragon — une proie plus dangereuse rapporte plus d'or à la vente.
+La progression entre zones est à sens unique : une fois une zone quittée, on
+ne peut plus y retourner chasser — ses proies, déjà dans l'inventaire, restent
+vendables, mangeables et utilisables en artisanat. Mourir ou finir la
 run rapporte des instincts permanents ; l'objectif à long terme est de devenir
 la Légende du Faucon.

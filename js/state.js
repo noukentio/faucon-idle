@@ -14,6 +14,7 @@ let notebookLevel = 0;
 let currentZone = 0;
 let questTier = 0;       // palier des quêtes = zone la plus lointaine atteinte dans la run
 let maxZoneReached = 0;
+let visitedZones = [0];  // zones déjà visitées dans cette run (la progression est à sens unique)
 
 let skills = {
   hunting:  { name: "Chasse", level: 1, xp: 0, xpToLevel: BASE_XP_TO_LEVEL },

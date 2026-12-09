@@ -4,6 +4,7 @@
 function travelToZone(id) {
   if (id === currentZone || (id > currentZone && !canUnlockZone(id))) return;
   currentZone = id;
+  if (!visitedZones.includes(id)) visitedZones.push(id);
   meta.bestZone = Math.max(meta.bestZone, id);
   if (id > maxZoneReached) {
     maxZoneReached = id;

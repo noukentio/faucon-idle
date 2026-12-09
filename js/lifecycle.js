@@ -90,7 +90,7 @@ function reincarnate() {
   maxHp = 100 + instincts.maxHpBonus + (passives.survivor ? 22 : 0);
   hp = maxHp; minHpReached = maxHp;
   seconds = 0; queue = []; huntBoostUntil = 0; toolLevel = 0; huntCountForDamage = 0; goldenCharm = 0; xpBoostUntil = 0; goldBoostUntil = 0; rollMerchantStock();
-  autoHunt = false; autoCook = false; autoSell = false; autoBuyCoal = false; currentZone = 0; questTier = 0; maxZoneReached = 0;
+  autoHunt = false; autoCook = false; autoSell = false; autoBuyCoal = false; currentZone = 0; questTier = 0; maxZoneReached = 0; visitedZones = [0];
   stats = { hunted:0, cooked:0, sold:0, crafted:0, baitsCrafted:0, coalBought:0, maxGoldNoCoal:0, secondsInZone4:0, secondsAbove40:0 };
   quests = createQuests();
   alive = true;
