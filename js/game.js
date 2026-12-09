@@ -64,7 +64,7 @@ function tick() {
 function render() {
   if (!alive) return;
   document.getElementById("currentZoneName").textContent = getCurrentZone().name;
-  document.getElementById("invLimitLabel").textContent = `(max ${invLimit})`;
+  document.getElementById("invLimitLabel").textContent = `(max ${invLimit} par objet)`;
 
   document.getElementById("skills").innerHTML = Object.values(skills).map(s => {
     const pct = Math.min(100, (s.xp/s.xpToLevel)*100);
@@ -96,6 +96,14 @@ function render() {
   const cooked = inventory["Faucon cuit"]||0;
   const coal = inventory["Charbon"]||0;
   const dead = inventory["Faucon mort"]||0;
+  // Le panneau inventaire est reconstruit à chaque tick (une fois par seconde) :
+  // sans ça, le champ de seuil perdrait le focus et la saisie en cours.
+  // On mémorise donc le focus, la valeur tapée et la position du curseur
+  // avant la reconstruction, puis on les restaure sur le nouveau champ.
+  const thresholdEl = document.getElementById("autoSellThreshold");
+  const thresholdFocused = thresholdEl && document.activeElement === thresholdEl;
+  const thresholdDraft = thresholdFocused ? thresholdEl.value : null;
+  const thresholdSel = thresholdFocused ? [thresholdEl.selectionStart, thresholdEl.selectionEnd] : null;
   document.getElementById("inventory").innerHTML = `
     <div class="inv-row"><span>Faucon mort</span><span class="${dead>=invLimit?"full":""}">${dead}/${invLimit}</span></div>
     <div class="inv-row"><span>Faucon cuit</span><span class="${cooked>=invLimit?"full":""}">${cooked}/${invLimit}</span></div>
@@ -105,7 +113,7 @@ function render() {
     </div>
     <div class="auto-row" style="margin-top:8px">
       <div><strong>Vente auto</strong><br><span class="bonus">Seuil </span>
-        <input type="number" min="1" max="99" value="${autoSellThreshold}" onchange="changeThreshold(this.value)"></div>
+        <input id="autoSellThreshold" type="number" min="1" max="99" value="${thresholdDraft ?? autoSellThreshold}" onchange="changeThreshold(this.value)"></div>
       <button class="${autoSell?"auto-on":"auto-off"}" onclick="toggleAuto('sell')">${autoSell?"ON":"OFF"}</button>
     </div>
     <div class="inv-row"><span>Charbon</span><span class="${coal>=invLimit?"full":""}">${coal}/${invLimit}</span></div>
@@ -116,6 +124,11 @@ function render() {
       <div><strong>Achat auto charbon</strong></div>
       <button class="${autoBuyCoal?"auto-on":"auto-off"}" onclick="toggleAuto('buy')">${autoBuyCoal?"ON":"OFF"}</button>
     </div>`;
+  if (thresholdFocused) {
+    const el = document.getElementById("autoSellThreshold");
+    el.focus();
+    try { if (thresholdSel[0] !== null) el.setSelectionRange(thresholdSel[0], thresholdSel[1]); } catch (e) { /* certains navigateurs refusent la sélection sur un champ number */ }
+  }
 
   document.getElementById("queueCount").textContent = `(${queue.length}/${maxQueue})`;
   const qEl = document.getElementById("queue");

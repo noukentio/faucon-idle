@@ -17,6 +17,9 @@ function travelToZone(id) {
   saveGame(); render();
 }
 
+// Limite d'inventaire PAR TYPE d'objet (et non au total) : chaque type peut
+// aller jusqu'à invLimit, soit 3 x invLimit objets au maximum. C'est un choix
+// d'équilibrage, affiché honnêtement dans le panneau inventaire.
 function addItem(item, amount = 1) {
   const cur = inventory[item] || 0;
   const space = invLimit - cur;
