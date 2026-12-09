@@ -1,9 +1,36 @@
 <!DOCTYPE html>
+<!--
+  FAUCON IDLE — jeu idle en un seul fichier (HTML + CSS + JS, aucune dépendance).
+  ---------------------------------------------------------------------------
+  POUR S'Y RETROUVER (le JS est découpé en sections numérotées, dans l'ordre) :
+    0. Constantes de réglage — tous les nombres d'équilibrage sont ici.
+    1. État — ce qui est remis à zéro à chaque run, et ce qui est permanent.
+    2. Zones, quêtes, passifs, objectif long terme — des tableaux de données.
+    3. Sauvegarde — lecture / écriture localStorage (voir règle ci-dessous).
+    4. Calculs — durées, prix, XP. Aucun affichage ici, que des nombres.
+    5. Actions — ce que font les boutons (chasser, vendre, fabriquer...).
+    6. Marchand — stock aléatoire par run.
+    7. Cycle de vie d'une run — mourir, se réincarner, finir plus tôt.
+    8. Boucle de jeu — tick() tourne toutes les secondes (TICK_MS).
+    9. Affichage — render() redessine tous les panneaux, rien d'autre.
+  POUR ÉTENDRE LE JEU (un seul endroit à modifier à chaque fois) :
+    - une zone     -> tableau `zones` (section 2)
+    - une quête    -> `createQuests()` (section 2)
+    - un passif    -> `PASSIVE_DEFS` (section 2)
+    - un objet du marchand -> `MERCHANT_POOL` (section 6)
+    - une étape de l'objectif long terme -> `getLongTermMilestones()` (section 2)
+  RÈGLES DE SAUVEGARDE (ne pas casser les parties existantes) :
+    - ne jamais renommer SAVE_KEY, sinon toutes les sauvegardes sont perdues ;
+    - à chaque nouvelle donnée, ajouter `?? <valeur par défaut>` dans applySave()
+      et l'ajouter à getSaveData(), puis incrémenter `version` dans getSaveData().
+  POINT D'ENTRÉE : tout en bas du script ("Démarrage") : chargement de la
+  sauvegarde, premier render(), puis setInterval(tick, TICK_MS).
+-->
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Faucon Idle – v30 (Automatismes désactivés par défaut)</title>
+  <title>Faucon Idle – v31 (Code nettoyé et documenté)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { -webkit-text-size-adjust: 100%; }
@@ -180,16 +207,39 @@
   </div>
 
   <script>
+    // ========== 0. CONSTANTES DE RÉGLAGE ==========
+    // Tous les nombres d'équilibrage vivent ici : pour changer la difficulté,
+    // on modifie cette section, pas le code qui les utilise.
+    // ATTENTION : ne jamais renommer SAVE_KEY — les sauvegardes existantes
+    // sont stockées sous ce nom dans localStorage (le "v21" est historique).
     const SAVE_KEY = "idleFalconSave_v21";
     const COAL_PRICE = 6;
     const MAX_BAG = 5;
     const MAX_NOTEBOOK = 4;
+    const BASE_INV_LIMIT = 20;    // places d'inventaire par type d'objet, sans sacoche
+    const INV_PER_BAG = 5;        // places gagnées par niveau de sacoche
+    const BASE_MAX_QUEUE = 10;    // tâches en file d'attente, sans carnet
+    const QUEUE_PER_NOTEBOOK = 2; // tâches gagnées par niveau de carnet
+    const BASE_XP_TO_LEVEL = 80;  // XP pour passer du niveau 1 au niveau 2
+    const XP_CURVE = 1.32;        // multiplicateur d'XP requise à chaque niveau
+    const HP_LOSS_INTERVAL = 20;  // secondes entre deux pertes de PV passives
+    const AUTOSAVE_INTERVAL = 5;  // secondes entre deux sauvegardes automatiques
+    const START_GOLD = 20;
+    const START_COAL = 3;
+    const START_HP = 100;
+    const TICK_MS = 1000;         // durée d'un tick de jeu (1 seconde)
 
-    let invLimit = 20;
-    let maxQueue = 10;
-    let bagLevel = 0;       // permanent
-    let notebookLevel = 0;  // permanent
+    // ========== 1. ÉTAT ==========
+    // État d'une run (remis à zéro par reincarnate) :
+    let invLimit = BASE_INV_LIMIT;
+    let maxQueue = BASE_MAX_QUEUE;
+    // État permanent (conservé d'une run à l'autre, sauf resetSave) :
+    let bagLevel = 0;
+    let notebookLevel = 0;
 
+    // ========== 2. ZONES, QUÊTES, PASSIFS, OBJECTIF LONG TERME ==========
+    // Données du jeu : pour ajouter du contenu, on ajoute une entrée ici,
+    // le reste du code (affichage, sauvegarde, déblocage) suit tout seul.
     const zones = [
       { id: 0, name: "Forêt", desc: "Zone de départ.", difficulty: 1.0, hpLoss: 1, unlock: null },
       { id: 1, name: "Collines brumeuses", desc: "Un peu plus dangereuses.", difficulty: 1.25, hpLoss: 1, unlock: { hunting: 4, instincts: 3 } },
@@ -226,15 +276,15 @@
     let quests = createQuests();
 
     let skills = {
-      hunting:  { name: "Chasse", level: 1, xp: 0, xpToLevel: 80 },
-      cooking:  { name: "Cuisine", level: 1, xp: 0, xpToLevel: 80 },
-      crafting: { name: "Artisanat", level: 1, xp: 0, xpToLevel: 80 }
+      hunting:  { name: "Chasse", level: 1, xp: 0, xpToLevel: BASE_XP_TO_LEVEL },
+      cooking:  { name: "Cuisine", level: 1, xp: 0, xpToLevel: BASE_XP_TO_LEVEL },
+      crafting: { name: "Artisanat", level: 1, xp: 0, xpToLevel: BASE_XP_TO_LEVEL }
     };
 
-    let inventory = { "Faucon mort": 0, "Faucon cuit": 0, "Charbon": 3 };
-    let gold = 20, hp = 100, maxHp = 100, seconds = 0, queue = [];
+    let inventory = { "Faucon mort": 0, "Faucon cuit": 0, "Charbon": START_COAL };
+    let gold = START_GOLD, hp = START_HP, maxHp = START_HP, seconds = 0, queue = [];
     let huntBoostUntil = 0, toolLevel = 0, alive = true, huntCountForDamage = 0;
-    let minHpReached = 100;
+    let minHpReached = START_HP;
 
     let autoHunt = false, autoCook = false, autoSell = false, autoBuyCoal = false;
     let goldenCharm = 0;  // prochaines chasses doublées, achetées au marchand
@@ -329,8 +379,8 @@
     }
 
     function updateLimits() {
-      invLimit = 20 + bagLevel * 5;
-      maxQueue = 10 + notebookLevel * 2;
+      invLimit = BASE_INV_LIMIT + bagLevel * INV_PER_BAG;
+      maxQueue = BASE_MAX_QUEUE + notebookLevel * QUEUE_PER_NOTEBOOK;
     }
 
     // Coûts croissants
@@ -353,7 +403,7 @@
       };
     }
 
-    // ========== SAUVEGARDE ==========
+    // ========== 3. SAUVEGARDE ==========
     function getSaveData() {
       return {
         skills, inventory, gold, hp, maxHp, seconds, toolLevel, alive,
@@ -361,7 +411,7 @@
         autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, questTier, maxZoneReached, meta, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
         bagLevel, notebookLevel,
         quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-        version: 30, savedAt: Date.now()
+        version: 31, savedAt: Date.now()
       };
     }
 
@@ -387,7 +437,7 @@
       alive = data.alive ?? true;
       huntCountForDamage = data.huntCountForDamage ?? 0;
       huntBoostUntil = data.huntBoostUntil ?? 0;
-      minHpReached = data.minHpReached ?? 100;
+      minHpReached = data.minHpReached ?? START_HP;
       stats = data.stats || stats;
       stats.maxGoldNoCoal = stats.maxGoldNoCoal ?? 0;
       stats.secondsInZone4 = stats.secondsInZone4 ?? 0;
@@ -463,7 +513,7 @@
       } catch { alert("Sauvegarde invalide"); }
     }
 
-    // ========== CALCULS ==========
+    // ========== 4. CALCULS (que des nombres, aucun affichage) ==========
     function getHuntDuration() {
       const z = getCurrentZone();
       let base = Math.max(1.4, 5 - (skills.hunting.level-1)*0.32) - toolLevel*0.18;
@@ -502,7 +552,7 @@
       return m;
     }
 
-    // ========== ACTIONS ==========
+    // ========== 5. ACTIONS (boutons : chasser, cuisiner, vendre, fabriquer) ==========
     function addLog(msg) {
       if (!alive) return;
       const el = document.getElementById("log");
@@ -560,7 +610,7 @@
       s.xp += Math.floor(amount * getXpMultiplier());
       while (s.xp >= s.xpToLevel) {
         s.xp -= s.xpToLevel; s.level++;
-        s.xpToLevel = Math.floor(s.xpToLevel * 1.32);
+        s.xpToLevel = Math.floor(s.xpToLevel * XP_CURVE);
         addLog(`🎉 ${s.name} → niveau ${s.level}`);
         if (id==="hunting" && s.level===6) addLog("⚙️ Auto-Chasse débloquée");
         if (id==="cooking" && s.level===6) addLog("⚙️ Auto-Cuisine débloquée");
@@ -648,6 +698,7 @@
       saveGame(); render();
     }
 
+    // ========== 6. MARCHAND ==========
     // Marchand roguelite : à chaque run, 4 objets tirés au hasard dans la réserve,
     // avec un prix qui varie de ±20 %. Le stock est fixe pour la run, puis
     // tiré à nouveau à la réincarnation. Un rafraîchissement coûte 20 or.
@@ -712,6 +763,7 @@
       saveGame(); render();
     }
 
+    // ========== 7. CYCLE DE VIE D'UNE RUN (fin, mort, réincarnation) ==========
     function endRun() {
       if (!alive) return;
       if (!confirm("Terminer la run maintenant ? Tu récupéreras tes instincts gagnés jusqu'ici et tu pourras te réincarner.")) return;
@@ -755,13 +807,13 @@
     function reincarnate() {
       // Les bagLevel et notebookLevel sont CONSERVÉS (permanents)
       skills = {
-        hunting: { name: "Chasse", level: 1, xp: 0, xpToLevel: 80 },
-        cooking: { name: "Cuisine", level: 1, xp: 0, xpToLevel: 80 },
-        crafting: { name: "Artisanat", level: 1, xp: 0, xpToLevel: 80 }
+        hunting: { name: "Chasse", level: 1, xp: 0, xpToLevel: BASE_XP_TO_LEVEL },
+        cooking: { name: "Cuisine", level: 1, xp: 0, xpToLevel: BASE_XP_TO_LEVEL },
+        crafting: { name: "Artisanat", level: 1, xp: 0, xpToLevel: BASE_XP_TO_LEVEL }
       };
       updateLimits();
-      let startCoal = Math.min(invLimit, 3 + instincts.startCoal);
-      let startGold = 20 + (meta.legend ? 50 : 0);
+      let startCoal = Math.min(invLimit, START_COAL + instincts.startCoal);
+      let startGold = START_GOLD + (meta.legend ? 50 : 0);
       if (passives.betterStart) { startCoal = Math.min(invLimit, startCoal+2); startGold += 12; }
       inventory = { "Faucon mort": 0, "Faucon cuit": 0, "Charbon": startCoal };
       gold = startGold;
@@ -778,6 +830,7 @@
       saveGame(); render();
     }
 
+    // ========== 8. BOUCLE DE JEU (un tick par seconde) ==========
     function tick() {
       if (!alive) return;
       seconds++;
@@ -787,7 +840,7 @@
       if (hp >= 40) stats.secondsAbove40++;
       if (currentZone === 4) stats.secondsInZone4++;
       if (stats.coalBought === 0) stats.maxGoldNoCoal = Math.max(stats.maxGoldNoCoal, gold);
-      if (seconds % 20 === 0) {
+      if (seconds % HP_LOSS_INTERVAL === 0) {
         hp = Math.max(0, hp - z.hpLoss);
         if (hp < minHpReached) minHpReached = hp;
         if (hp <= 0) { die(); return; }
@@ -829,10 +882,13 @@
       }
       checkPassives();
       checkLongTerm();
-      if (seconds % 5 === 0) saveGame();
+      if (seconds % AUTOSAVE_INTERVAL === 0) saveGame();
       render();
     }
 
+    // ========== 9. AFFICHAGE ==========
+    // render() redessine tous les panneaux à partir de l'état. Il ne modifie
+    // jamais l'état du jeu : toute la logique vit dans les sections 4 à 8.
     function render() {
       if (!alive) return;
       document.getElementById("currentZoneName").textContent = getCurrentZone().name;
@@ -948,7 +1004,7 @@
           </button>
         </div>`;
 
-      // Quêtes — le palier suit la zone la plus lointaine atteinte dans la run
+      // --- Panneau Quêtes : le palier suit la zone la plus lointaine atteinte dans la run
       document.getElementById("questsTitle").textContent = `📜 Quêtes d'expédition — Palier ${QUEST_TIERS[questTier]} (${zones[questTier].name})`;
       const visible = quests.filter(q => q.type !== "environment" || q.zone === currentZone);
       document.getElementById("quests").innerHTML = visible.map(q => {
@@ -961,7 +1017,7 @@
         return `<div class="quest-row"><div><span class="quest-cat">${cat}</span><br><strong>${q.name}</strong><br><span class="bonus">${q.desc} — Récompense : ${q.reward.gold} or${q.reward.coal ? ` + ${q.reward.coal} charbon` : ""}</span></div>${status}</div>`;
       }).join("");
 
-      // Zones
+      // --- Panneau Zones
       document.getElementById("zones").innerHTML = zones.map(z => {
         const isCur = z.id === currentZone;
         const canGo = canUnlockZone(z.id);
@@ -984,6 +1040,7 @@
         </div>`;
       }).join("");
 
+      // --- Panneau Marchand
       document.getElementById("merchant").innerHTML = `
         <div style="margin-bottom:6px;font-size:0.78rem;color:#81c784">Stock tiré au hasard pour cette run — il change à la réincarnation.</div>
         ${merchantStock.length ? merchantStock.map(it => `
@@ -996,9 +1053,11 @@
           <button class="buy" ${gold<20?"disabled":""} onclick="rerollMerchant()">Rafraîchir</button>
         </div>`;
 
+      // --- Panneau Passifs
       document.getElementById("passives").innerHTML = PASSIVE_DEFS.map(def => `
         <div class="passive-row"><div><strong>${def.name}</strong><br><span class="bonus">${def.effect}</span><br><span style="font-size:0.72rem;color:#888">${passives[def.key] ? "Débloqué" : "🔒 " + def.label}</span></div><span class="${passives[def.key]?"passive-unlocked":"passive-locked"}">${passives[def.key]?"✓":"🔒"}</span></div>`).join("");
 
+      // --- Panneau Objectif à long terme
       const milestones = getLongTermMilestones();
       const doneCount = milestones.filter(m => m.progress >= m.target).length;
       document.getElementById("longTerm").innerHTML = `
@@ -1024,10 +1083,10 @@
     if (!merchantStock.length) rollMerchantStock();
     updateLimits();
     if (loadGame()) addLog("Sauvegarde chargée.");
-    else addLog("Bienvenue. Les Sacoches et Carnets sont maintenant permanents et à coût croissant.");
+    else addLog("Bienvenue dans Faucon Idle. Chasse, cuisine, vends et survis.");
     if (!alive) document.getElementById("deathScreen").style.display = "block";
     render();
-    setInterval(tick, 1000);
+    setInterval(tick, TICK_MS);
   </script>
 </body>
 </html>
