@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Faucon Idle – v29 (Objectif à long terme)</title>
+  <title>Faucon Idle – v30 (Automatismes désactivés par défaut)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { -webkit-text-size-adjust: 100%; }
@@ -236,7 +236,7 @@
     let huntBoostUntil = 0, toolLevel = 0, alive = true, huntCountForDamage = 0;
     let minHpReached = 100;
 
-    let autoHunt = false, autoCook = false, autoSell = false, autoBuyCoal = true;
+    let autoHunt = false, autoCook = false, autoSell = false, autoBuyCoal = false;
     let goldenCharm = 0;  // prochaines chasses doublées, achetées au marchand
     let xpBoostUntil = 0, goldBoostUntil = 0;
     let autoSellThreshold = 8;
@@ -361,7 +361,7 @@
         autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, questTier, maxZoneReached, meta, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
         bagLevel, notebookLevel,
         quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-        version: 29, savedAt: Date.now()
+        version: 30, savedAt: Date.now()
       };
     }
 
@@ -399,7 +399,7 @@
       autoCook = data.autoCook || false;
       autoSell = data.autoSell || false;
       autoSellThreshold = data.autoSellThreshold ?? 8;
-      autoBuyCoal = data.autoBuyCoal ?? true;
+      autoBuyCoal = data.autoBuyCoal ?? false;
       goldenCharm = data.goldenCharm ?? 0;
       xpBoostUntil = data.xpBoostUntil ?? 0;
       goldBoostUntil = data.goldBoostUntil ?? 0;
@@ -719,7 +719,7 @@
     }
 
     function die() {
-      alive = false; queue = []; autoHunt = false; autoCook = false;
+      alive = false; queue = []; autoHunt = false; autoCook = false; autoSell = false; autoBuyCoal = false;
       meta.runs++;
       meta.totalHunted += stats.hunted;
       const gained = {
@@ -768,7 +768,7 @@
       maxHp = 100 + instincts.maxHpBonus + (passives.survivor ? 22 : 0);
       hp = maxHp; minHpReached = maxHp;
       seconds = 0; queue = []; huntBoostUntil = 0; toolLevel = 0; huntCountForDamage = 0; goldenCharm = 0; xpBoostUntil = 0; goldBoostUntil = 0; rollMerchantStock();
-      autoHunt = false; autoCook = false; currentZone = 0; questTier = 0; maxZoneReached = 0;
+      autoHunt = false; autoCook = false; autoSell = false; autoBuyCoal = false; currentZone = 0; questTier = 0; maxZoneReached = 0;
       stats = { hunted:0, cooked:0, sold:0, crafted:0, baitsCrafted:0, coalBought:0, maxGoldNoCoal:0, secondsInZone4:0, secondsAbove40:0 };
       quests = createQuests();
       alive = true;
