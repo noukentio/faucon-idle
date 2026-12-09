@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Faucon Idle – v21 (Améliorations permanentes)</title>
+  <title>Faucon Idle – v22 (Quêtes rééquilibrées)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: system-ui, sans-serif; background: #1a1a1e; color: #e0e0e0; padding: 16px; min-height: 100vh; }
@@ -162,18 +162,18 @@
 
     function createQuests() {
       return [
-        { id: "p1", type: "production", name: "Chasseur débutant", desc: "Chasse 15 faucons", target: 15, progress: () => stats.hunted, reward: { gold: 25 }, claimed: false },
-        { id: "p2", type: "production", name: "Cuisinier productif", desc: "Cuisine 12 faucons", target: 12, progress: () => stats.cooked, reward: { gold: 30 }, claimed: false },
-        { id: "p3", type: "production", name: "Marchand en herbe", desc: "Vends 10 faucons", target: 10, progress: () => stats.sold, reward: { gold: 35 }, claimed: false },
-        { id: "p4", type: "production", name: "Artisan appliqué", desc: "Fabrique 5 objets", target: 5, progress: () => stats.crafted, reward: { gold: 30, coal: 2 }, claimed: false },
-        { id: "s1", type: "survival", name: "Tenace", desc: "Survis 5 minutes", target: 300, progress: () => seconds, reward: { gold: 40 }, claimed: false },
-        { id: "s2", type: "survival", name: "Prudent", desc: "Ne descends jamais sous 40 PV", target: 1, progress: () => (minHpReached >= 40 ? 1 : 0), reward: { gold: 50 }, claimed: false },
-        { id: "s3", type: "survival", name: "Ambitieux", desc: "Atteins 100 or en une run", target: 100, progress: () => gold, reward: { gold: 30 }, claimed: false },
-        { id: "e0", type: "environment", zone: 0, name: "Esprit de la Forêt", desc: "Fabrique 3 appâts", target: 3, progress: () => stats.baitsCrafted, reward: { gold: 25 }, claimed: false },
-        { id: "e1", type: "environment", zone: 1, name: "Brumes des Collines", desc: "Vends 12 faucons", target: 12, progress: () => stats.sold, reward: { gold: 40 }, claimed: false },
-        { id: "e2", type: "environment", zone: 2, name: "Survivant des Marais", desc: "Cuisine 10 faucons sans mourir", target: 10, progress: () => stats.cooked, reward: { gold: 50 }, claimed: false },
-        { id: "e3", type: "environment", zone: 3, name: "Rigueur des Montagnes", desc: "Atteins 80 or sans acheter de charbon", target: 80, progress: () => (stats.coalBought === 0 ? gold : 0), reward: { gold: 60 }, claimed: false },
-        { id: "e4", type: "environment", zone: 4, name: "Maître du Cratère", desc: "Survis 6 minutes dans le Cratère", target: 360, progress: () => (currentZone === 4 ? seconds : 0), reward: { gold: 100 }, claimed: false }
+        { id: "p1", type: "production", name: "Chasseur débutant", desc: "Chasse 15 faucons", target: 15, progress: () => stats.hunted, reward: { gold: 35 }, claimed: false },
+        { id: "p2", type: "production", name: "Cuisinier productif", desc: "Cuisine 12 faucons", target: 12, progress: () => stats.cooked, reward: { gold: 40 }, claimed: false },
+        { id: "p3", type: "production", name: "Marchand en herbe", desc: "Vends 10 faucons", target: 10, progress: () => stats.sold, reward: { gold: 45 }, claimed: false },
+        { id: "p4", type: "production", name: "Artisan appliqué", desc: "Fabrique 5 objets", target: 5, progress: () => stats.crafted, reward: { gold: 40, coal: 2 }, claimed: false },
+        { id: "s1", type: "survival", name: "Tenace", desc: "Survis 5 minutes", target: 300, progress: () => seconds, reward: { gold: 50 }, claimed: false },
+        { id: "s2", type: "survival", name: "Prudent", desc: "Reste 3 minutes au-dessus de 40 PV", target: 180, progress: () => stats.secondsAbove40, reward: { gold: 50 }, claimed: false },
+        { id: "s3", type: "survival", name: "Ambitieux", desc: "Atteins 100 or en une run", target: 100, progress: () => gold, reward: { gold: 40 }, claimed: false },
+        { id: "e0", type: "environment", zone: 0, name: "Esprit de la Forêt", desc: "Fabrique 3 appâts", target: 3, progress: () => stats.baitsCrafted, reward: { gold: 30 }, claimed: false },
+        { id: "e1", type: "environment", zone: 1, name: "Brumes des Collines", desc: "Vends 12 faucons", target: 12, progress: () => stats.sold, reward: { gold: 50 }, claimed: false },
+        { id: "e2", type: "environment", zone: 2, name: "Survivant des Marais", desc: "Cuisine 10 faucons sans mourir", target: 10, progress: () => stats.cooked, reward: { gold: 60 }, claimed: false },
+        { id: "e3", type: "environment", zone: 3, name: "Rigueur des Montagnes", desc: "Atteins 50 or sans acheter de charbon", target: 50, progress: () => stats.maxGoldNoCoal, reward: { gold: 70 }, claimed: false },
+        { id: "e4", type: "environment", zone: 4, name: "Maître du Cratère", desc: "Survis 6 minutes dans le Cratère", target: 360, progress: () => stats.secondsInZone4, reward: { gold: 120 }, claimed: false }
       ];
     }
     let quests = createQuests();
@@ -192,7 +192,7 @@
     let autoHunt = false, autoCook = false, autoSell = false, autoBuyCoal = true;
     let autoSellThreshold = 8;
 
-    let stats = { hunted: 0, cooked: 0, sold: 0, crafted: 0, baitsCrafted: 0, coalBought: 0 };
+    let stats = { hunted: 0, cooked: 0, sold: 0, crafted: 0, baitsCrafted: 0, coalBought: 0, maxGoldNoCoal: 0, secondsInZone4: 0, secondsAbove40: 0 };
     let instincts = { huntSpeed: 0, goldGain: 0, maxHpBonus: 0, xpGain: 0, startCoal: 0, totalPoints: 0 };
     let passives = { toughSkin: false, betterStart: false, efficientCook: false, merchant: false, survivor: false };
 
@@ -258,7 +258,7 @@
         autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone,
         bagLevel, notebookLevel,
         quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-        version: 21, savedAt: Date.now()
+        version: 22, savedAt: Date.now()
       };
     }
 
@@ -286,6 +286,9 @@
       huntBoostUntil = data.huntBoostUntil ?? 0;
       minHpReached = data.minHpReached ?? 100;
       stats = data.stats || stats;
+      stats.maxGoldNoCoal = stats.maxGoldNoCoal ?? 0;
+      stats.secondsInZone4 = stats.secondsInZone4 ?? 0;
+      stats.secondsAbove40 = stats.secondsAbove40 ?? 0;
       instincts = data.instincts || instincts;
       passives = data.passives || passives;
       autoHunt = data.autoHunt || false;
@@ -364,12 +367,13 @@
     function getHuntYield() {
       if (skills.hunting.level >= 8) return Math.random() < 0.45 ? 2 : 1;
       if (skills.hunting.level >= 5) return Math.random() < 0.25 ? 2 : 1;
+      if (skills.hunting.level >= 3) return Math.random() < 0.15 ? 2 : 1;
       return 1;
     }
 
     function getSellPrice() {
       const z = getCurrentZone();
-      let base = 8 + Math.floor(skills.cooking.level*1.8) + toolLevel*1.4;
+      let base = 10 + Math.floor(skills.cooking.level*1.8) + toolLevel*1.4;
       base = Math.floor(base * (1 + instincts.goldGain/100) * (1 + (z.difficulty-1)*0.55));
       if (passives.merchant) base = Math.floor(base * 1.18);
       return base;
@@ -439,7 +443,7 @@
       s.xp += Math.floor(amount * getXpMultiplier());
       while (s.xp >= s.xpToLevel) {
         s.xp -= s.xpToLevel; s.level++;
-        s.xpToLevel = Math.floor(s.xpToLevel * 1.42);
+        s.xpToLevel = Math.floor(s.xpToLevel * 1.32);
         addLog(`🎉 ${s.name} → niveau ${s.level}`);
         if (id==="hunting" && s.level===6) addLog("⚙️ Auto-Chasse débloquée");
         if (id==="cooking" && s.level===6) addLog("⚙️ Auto-Cuisine débloquée");
@@ -586,7 +590,7 @@
       hp = maxHp; minHpReached = maxHp;
       seconds = 0; queue = []; huntBoostUntil = 0; toolLevel = 0; huntCountForDamage = 0;
       autoHunt = false; autoCook = false; currentZone = 0;
-      stats = { hunted:0, cooked:0, sold:0, crafted:0, baitsCrafted:0, coalBought:0 };
+      stats = { hunted:0, cooked:0, sold:0, crafted:0, baitsCrafted:0, coalBought:0, maxGoldNoCoal:0, secondsInZone4:0, secondsAbove40:0 };
       quests = createQuests();
       alive = true;
       document.getElementById("deathScreen").style.display = "none";
@@ -601,7 +605,10 @@
       document.getElementById("time").textContent = String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
 
       const z = getCurrentZone();
-      if (seconds % 15 === 0) {
+      if (hp >= 40) stats.secondsAbove40++;
+      if (currentZone === 4) stats.secondsInZone4++;
+      if (stats.coalBought === 0) stats.maxGoldNoCoal = Math.max(stats.maxGoldNoCoal, gold);
+      if (seconds % 20 === 0) {
         hp = Math.max(0, hp - z.hpLoss);
         if (hp < minHpReached) minHpReached = hp;
         if (hp <= 0) { die(); return; }
