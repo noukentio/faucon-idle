@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Faucon Idle – v23 (Marchand)</title>
+  <title>Faucon Idle – v24 (Marchand roguelite)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: system-ui, sans-serif; background: #1a1a1e; color: #e0e0e0; padding: 16px; min-height: 100vh; }
@@ -196,6 +196,7 @@
 
     let autoHunt = false, autoCook = false, autoSell = false, autoBuyCoal = true;
     let goldenCharm = 0;  // prochaines chasses doublées, achetées au marchand
+    let xpBoostUntil = 0, goldBoostUntil = 0;
     let autoSellThreshold = 8;
 
     let stats = { hunted: 0, cooked: 0, sold: 0, crafted: 0, baitsCrafted: 0, coalBought: 0, maxGoldNoCoal: 0, secondsInZone4: 0, secondsAbove40: 0 };
@@ -261,10 +262,10 @@
       return {
         skills, inventory, gold, hp, maxHp, seconds, toolLevel, alive,
         huntCountForDamage, huntBoostUntil, minHpReached, stats, instincts, passives,
-        autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, goldenCharm,
+        autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
         bagLevel, notebookLevel,
         quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-        version: 23, savedAt: Date.now()
+        version: 24, savedAt: Date.now()
       };
     }
 
@@ -303,6 +304,10 @@
       autoSellThreshold = data.autoSellThreshold ?? 8;
       autoBuyCoal = data.autoBuyCoal ?? true;
       goldenCharm = data.goldenCharm ?? 0;
+      xpBoostUntil = data.xpBoostUntil ?? 0;
+      goldBoostUntil = data.goldBoostUntil ?? 0;
+      merchantStock = (data.merchantStock && data.merchantStock.length) ? data.merchantStock : [];
+      if (!merchantStock.length) rollMerchantStock();
       currentZone = data.currentZone ?? 0;
       bagLevel = data.bagLevel ?? 0;
       notebookLevel = data.notebookLevel ?? 0;
@@ -382,6 +387,7 @@
       const z = getCurrentZone();
       let base = 10 + Math.floor(skills.cooking.level*1.8) + toolLevel*1.4;
       base = Math.floor(base * (1 + instincts.goldGain/100) * (1 + (z.difficulty-1)*0.55));
+      if (seconds < goldBoostUntil) base = Math.floor(base * 1.2);
       if (passives.merchant) base = Math.floor(base * 1.18);
       return base;
     }
@@ -389,7 +395,9 @@
     function getEatHeal() { return 15 + skills.cooking.level*3 + toolLevel; }
     function getCraftBonus() { return 1 + (skills.crafting.level-1)*0.09; }
     function getXpMultiplier() {
-      return (1 + instincts.xpGain/100) * (1 + (getCurrentZone().difficulty-1)*0.3);
+      let m = (1 + instincts.xpGain/100) * (1 + (getCurrentZone().difficulty-1)*0.3);
+      if (seconds < xpBoostUntil) m *= 1.5;
+      return m;
     }
 
     // ========== ACTIONS ==========
@@ -538,28 +546,56 @@
       saveGame(); render();
     }
 
+    // Marchand roguelite : à chaque run, 4 objets tirés au hasard dans la réserve,
+    // avec un prix qui varie de ±20 %. Le stock est fixe pour la run, puis
+    // tiré à nouveau à la réincarnation. Un rafraîchissement coûte 20 or.
+    const MERCHANT_POOL = [
+      { id: "bait",   name: "Appât doré",         desc: "Boost chasse 60s",                 base: 35 },
+      { id: "ration", name: "Ration du voyageur", desc: "+50 PV",                           base: 30 },
+      { id: "blade",  name: "Lame rare",          desc: "+1 niveau d'outil, sans charbon",  base: 60 },
+      { id: "charm",  name: "Charme du faucon",   desc: "3 prochaines chasses doublées",    base: 90 },
+      { id: "elixir", name: "Élixir de vie",      desc: "PV restaurés au maximum",          base: 45 },
+      { id: "xp",     name: "Potion d'expérience", desc: "+50 % XP pendant 90s",           base: 50 },
+      { id: "lucky",  name: "Pièce porte-bonheur", desc: "+20 % prix de vente pendant 120s", base: 70 },
+      { id: "heart",  name: "Cœur de pierre",     desc: "+20 PV max pour cette run",        base: 100 },
+      { id: "coal",   name: "Sac de charbon",     desc: "+5 Charbon",                       base: 25 },
+      { id: "cooked", name: "Faucon doré",        desc: "+1 Faucon cuit, prêt à vendre ou manger", base: 20 }
+    ];
+    let merchantStock = [];
+
+    function rollMerchantStock() {
+      const pool = [...MERCHANT_POOL].sort(() => Math.random() - 0.5).slice(0, 4);
+      merchantStock = pool.map(it => ({
+        ...it,
+        price: Math.max(5, Math.round(it.base * (0.8 + Math.random() * 0.4) / 5) * 5)
+      }));
+    }
+
+    function rerollMerchant() {
+      if (!alive || gold < 20) return;
+      gold -= 20; rollMerchantStock();
+      addLog("🛒 Nouveau stock du marchand (20 or)");
+      saveGame(); render();
+    }
+
     function buyMerchant(id) {
       if (!alive) return;
-      if (id === "bait") {
-        if (gold < 35) return;
-        gold -= 35; huntBoostUntil = seconds + 60;
-        addLog("🛒 Appât doré acheté (boost 60s)");
-      }
-      if (id === "ration") {
-        if (gold < 30 || hp >= maxHp) return;
-        gold -= 30; hp = Math.min(maxHp, hp + 50);
-        addLog("🛒 Ration du voyageur : +50 PV");
-      }
-      if (id === "blade") {
-        if (gold < 60) return;
-        gold -= 60; toolLevel++;
-        addLog(`🛒 Lame rare : outil niveau ${toolLevel}`);
-      }
-      if (id === "charm") {
-        if (gold < 90) return;
-        gold -= 90; goldenCharm += 3;
-        addLog("🛒 Charme du faucon : 3 prochaines chasses doublées");
-      }
+      const item = merchantStock.find(x => x.id === id);
+      if (!item || gold < item.price) return;
+      if (id === "ration" && hp >= maxHp) return;
+      if (id === "elixir" && hp >= maxHp) return;
+      gold -= item.price;
+      if (id === "bait") { huntBoostUntil = seconds + 60; addLog("🛒 Appât doré acheté (boost 60s)"); }
+      if (id === "ration") { hp = Math.min(maxHp, hp + 50); addLog("🛒 Ration du voyageur : +50 PV"); }
+      if (id === "blade") { toolLevel++; addLog(`🛒 Lame rare : outil niveau ${toolLevel}`); }
+      if (id === "charm") { goldenCharm += 3; addLog("🛒 Charme du faucon : 3 prochaines chasses doublées"); }
+      if (id === "elixir") { hp = maxHp; addLog("🛒 Élixir de vie : PV au maximum"); }
+      if (id === "xp") { xpBoostUntil = seconds + 90; addLog("🛒 Potion d'expérience : +50 % XP pendant 90s"); }
+      if (id === "lucky") { goldBoostUntil = seconds + 120; addLog("🛒 Pièce porte-bonheur : +20 % prix de vente pendant 120s"); }
+      if (id === "heart") { maxHp += 20; hp = Math.min(maxHp, hp + 20); addLog("🛒 Cœur de pierre : +20 PV max pour cette run"); }
+      if (id === "coal") { addItem("Charbon", 5); addLog("🛒 Sac de charbon : +5 Charbon"); }
+      if (id === "cooked") { addItem("Faucon cuit", 1); addLog("🛒 Faucon doré : +1 Faucon cuit"); }
+      merchantStock = merchantStock.filter(x => x.id !== id);
       saveGame(); render();
     }
 
@@ -620,7 +656,7 @@
       gold = startGold;
       maxHp = 100 + instincts.maxHpBonus + (passives.survivor ? 22 : 0);
       hp = maxHp; minHpReached = maxHp;
-      seconds = 0; queue = []; huntBoostUntil = 0; toolLevel = 0; huntCountForDamage = 0; goldenCharm = 0;
+      seconds = 0; queue = []; huntBoostUntil = 0; toolLevel = 0; huntCountForDamage = 0; goldenCharm = 0; xpBoostUntil = 0; goldBoostUntil = 0; rollMerchantStock();
       autoHunt = false; autoCook = false; currentZone = 0;
       stats = { hunted:0, cooked:0, sold:0, crafted:0, baitsCrafted:0, coalBought:0, maxGoldNoCoal:0, secondsInZone4:0, secondsAbove40:0 };
       quests = createQuests();
@@ -835,21 +871,15 @@
       }).join("");
 
       document.getElementById("merchant").innerHTML = `
+        <div style="margin-bottom:6px;font-size:0.78rem;color:#81c784">Stock tiré au hasard pour cette run — il change à la réincarnation.</div>
+        ${merchantStock.length ? merchantStock.map(it => `
         <div class="craft-row">
-          <div><strong>Appât doré</strong><br><span class="bonus">35 or — boost chasse 60s</span></div>
-          <button class="buy" ${gold<35?"disabled":""} onclick="buyMerchant('bait')">Acheter</button>
-        </div>
-        <div class="craft-row">
-          <div><strong>Ration du voyageur</strong><br><span class="bonus">30 or — +50 PV</span></div>
-          <button class="buy" ${gold<30||hp>=maxHp?"disabled":""} onclick="buyMerchant('ration')">Acheter</button>
-        </div>
-        <div class="craft-row">
-          <div><strong>Lame rare</strong><br><span class="bonus">60 or — +1 niveau d'outil, sans charbon</span></div>
-          <button class="buy" ${gold<60?"disabled":""} onclick="buyMerchant('blade')">Acheter</button>
-        </div>
-        <div class="craft-row">
-          <div><strong>Charme du faucon</strong><br><span class="bonus">90 or — 3 prochaines chasses doublées${goldenCharm>0?` (${goldenCharm} restantes)`:""}</span></div>
-          <button class="buy" ${gold<90?"disabled":""} onclick="buyMerchant('charm')">Acheter</button>
+          <div><strong>${it.name}</strong><br><span class="bonus">${it.price} or — ${it.desc}</span></div>
+          <button class="buy" ${gold<it.price||((it.id==="ration"||it.id==="elixir")&&hp>=maxHp)?"disabled":""} onclick="buyMerchant('${it.id}')">Acheter</button>
+        </div>`).join("") : "<em style='color:#777'>Stock épuisé pour cette run.</em>"}
+        <div class="craft-row" style="margin-top:8px">
+          <div><strong>Rafraîchir le stock</strong><br><span class="bonus">20 or — 4 nouveaux objets au hasard</span></div>
+          <button class="buy" ${gold<20?"disabled":""} onclick="rerollMerchant()">Rafraîchir</button>
         </div>`;
 
       document.getElementById("passives").innerHTML = `
@@ -868,6 +898,7 @@
     }
 
     // Démarrage
+    if (!merchantStock.length) rollMerchantStock();
     updateLimits();
     if (loadGame()) addLog("Sauvegarde chargée.");
     else addLog("Bienvenue. Les Sacoches et Carnets sont maintenant permanents et à coût croissant.");
