@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Faucon Idle – v28 (Passifs déblocables)</title>
+  <title>Faucon Idle – v29 (Objectif à long terme)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { -webkit-text-size-adjust: 100%; }
@@ -148,6 +148,11 @@
   </div>
 
   <div class="panel" style="margin-bottom:14px">
+    <h2>🏆 Objectif à long terme — Légende du Faucon</h2>
+    <div id="longTerm"></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:14px">
     <h2>📰 Journal</h2>
     <div class="log" id="log"></div>
   </div>
@@ -240,6 +245,30 @@
     let instincts = { huntSpeed: 0, goldGain: 0, maxHpBonus: 0, xpGain: 0, startCoal: 0, totalPoints: 0 };
     let passives = { toughSkin: false, betterStart: false, efficientCook: false, merchant: false, survivor: false };
 
+    // Progression à long terme, conservée d'une run à l'autre : l'objectif
+    // final est de devenir la Légende du Faucon en validant les 5 étapes.
+    let meta = { runs: 0, totalHunted: 0, bestZone: 0, tier5Claimed: 0, legend: false };
+
+    function getLongTermMilestones() {
+      const unlocked = PASSIVE_DEFS.filter(d => passives[d.key]).length;
+      return [
+        { name: "Atteindre le Cratère", desc: "Zone 4, la plus lointaine", progress: meta.bestZone, target: 4 },
+        { name: "Maîtriser les passifs", desc: "Les 5 passifs débloqués", progress: unlocked, target: 5 },
+        { name: "Cumuler 150 instincts", desc: "En plusieurs runs", progress: instincts.totalPoints, target: 150 },
+        { name: "Chasser 500 faucons au total", desc: "Toutes runs confondues", progress: meta.totalHunted + stats.hunted, target: 500 },
+        { name: "Réclamer 3 quêtes Palier V", desc: "Quêtes du Cratère, palier max", progress: meta.tier5Claimed, target: 3 }
+      ];
+    }
+
+    function checkLongTerm() {
+      if (meta.legend) return;
+      if (getLongTermMilestones().every(m => m.progress >= m.target)) {
+        meta.legend = true;
+        addLog("🏆 LÉGENDE DU FAUCON ! Objectif à long terme accompli — +50 or au départ de chaque run.");
+        saveGame();
+      }
+    }
+
     // Passifs permanents : une fois débloqués, ils sont conservés d'une run à
     // l'autre. Chaque condition se fait en une seule run.
     const PASSIVE_DEFS = [
@@ -277,6 +306,7 @@
     function travelToZone(id) {
       if (id === currentZone || (id > currentZone && !canUnlockZone(id))) return;
       currentZone = id;
+      meta.bestZone = Math.max(meta.bestZone, id);
       if (id > maxZoneReached) {
         maxZoneReached = id;
         questTier = id;
@@ -328,10 +358,10 @@
       return {
         skills, inventory, gold, hp, maxHp, seconds, toolLevel, alive,
         huntCountForDamage, huntBoostUntil, minHpReached, stats, instincts, passives,
-        autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, questTier, maxZoneReached, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
+        autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, questTier, maxZoneReached, meta, goldenCharm, xpBoostUntil, goldBoostUntil, merchantStock,
         bagLevel, notebookLevel,
         quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-        version: 28, savedAt: Date.now()
+        version: 29, savedAt: Date.now()
       };
     }
 
@@ -364,6 +394,7 @@
       stats.secondsAbove40 = stats.secondsAbove40 ?? 0;
       instincts = data.instincts || instincts;
       passives = data.passives || passives;
+      meta = { runs: 0, totalHunted: 0, bestZone: 0, tier5Claimed: 0, legend: false, ...(data.meta || {}) };
       autoHunt = data.autoHunt || false;
       autoCook = data.autoCook || false;
       autoSell = data.autoSell || false;
@@ -674,6 +705,7 @@
       const q = quests.find(x => x.id === id);
       if (!q || q.claimed || q.progress() < q.target) return;
       q.claimed = true;
+      if (questTier === 4) { meta.tier5Claimed++; checkLongTerm(); }
       if (q.reward.gold) gold += q.reward.gold;
       if (q.reward.coal) addItem("Charbon", q.reward.coal);
       addLog(`🏆 Quête terminée : ${q.name}`);
@@ -688,6 +720,8 @@
 
     function die() {
       alive = false; queue = []; autoHunt = false; autoCook = false;
+      meta.runs++;
+      meta.totalHunted += stats.hunted;
       const gained = {
         huntSpeed: Math.floor(stats.hunted/5) + currentZone,
         goldGain: Math.floor(stats.sold/3) + currentZone,
@@ -727,7 +761,7 @@
       };
       updateLimits();
       let startCoal = Math.min(invLimit, 3 + instincts.startCoal);
-      let startGold = 20;
+      let startGold = 20 + (meta.legend ? 50 : 0);
       if (passives.betterStart) { startCoal = Math.min(invLimit, startCoal+2); startGold += 12; }
       inventory = { "Faucon mort": 0, "Faucon cuit": 0, "Charbon": startCoal };
       gold = startGold;
@@ -794,6 +828,7 @@
         }
       }
       checkPassives();
+      checkLongTerm();
       if (seconds % 5 === 0) saveGame();
       render();
     }
@@ -963,6 +998,19 @@
 
       document.getElementById("passives").innerHTML = PASSIVE_DEFS.map(def => `
         <div class="passive-row"><div><strong>${def.name}</strong><br><span class="bonus">${def.effect}</span><br><span style="font-size:0.72rem;color:#888">${passives[def.key] ? "Débloqué" : "🔒 " + def.label}</span></div><span class="${passives[def.key]?"passive-unlocked":"passive-locked"}">${passives[def.key]?"✓":"🔒"}</span></div>`).join("");
+
+      const milestones = getLongTermMilestones();
+      const doneCount = milestones.filter(m => m.progress >= m.target).length;
+      document.getElementById("longTerm").innerHTML = `
+        <div style="margin-bottom:8px;font-size:0.86rem">${meta.legend ? "🏆 <strong>LÉGENDE DU FAUCON</strong> — objectif accompli ! +50 or au départ de chaque run." : `Deviens la Légende du Faucon : ${doneCount}/5 étapes validées — ${meta.runs} run${meta.runs > 1 ? "s" : ""} terminée${meta.runs > 1 ? "s" : ""}.`}</div>
+        ${milestones.map(m => {
+          const prog = Math.min(m.progress, m.target);
+          const done = prog >= m.target;
+          return `<div style="padding:6px 0;border-bottom:1px solid #333">
+            <div style="display:flex;justify-content:space-between;font-size:0.86rem;gap:8px"><span>${done ? "✅" : "⬜"} <strong>${m.name}</strong> <span class="bonus">${m.desc}</span></span><span>${prog}/${m.target}</span></div>
+            <div class="bar"><div class="bar-fill" style="width:${Math.round(prog / m.target * 100)}%"></div></div>
+          </div>`;
+        }).join("")}`;
 
       document.getElementById("gold").textContent = gold;
       document.getElementById("hp").textContent = hp;
