@@ -4,6 +4,15 @@
 // Dépend de : config.js, data.js (zones), state.js.
 function getCurrentZone() { return zones[currentZone]; }
 
+// Proie de la zone actuelle : c'est elle qui est chassée, cuisinée et vendue ici.
+function getPrey() { return getCurrentZone().prey; }
+
+// Toutes les proies cuites de l'inventaire, quel que soit leur type : la vente,
+// le repas et l'artisanat acceptent n'importe quelle proie cuite.
+function totalCooked() {
+  return zones.reduce((sum, z) => sum + (inventory[z.prey.cooked] || 0), 0);
+}
+
 function canUnlockZone(id) {
   if (id <= currentZone) return false;
   const z = zones[id];
@@ -26,7 +35,7 @@ function getBagCost() {
   const mult = Math.pow(1.85, bagLevel);
   return {
     gold: Math.floor(40 * mult),
-    falcon: Math.floor(3 * mult),
+    prey: Math.floor(3 * mult),
     coal: Math.floor(2 * mult)
   };
 }
@@ -35,7 +44,7 @@ function getNotebookCost() {
   const mult = Math.pow(1.9, notebookLevel);
   return {
     gold: Math.floor(55 * mult),
-    falcon: Math.floor(2 * mult),
+    prey: Math.floor(2 * mult),
     coal: Math.floor(4 * mult)
   };
 }

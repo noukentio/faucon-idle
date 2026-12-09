@@ -18,7 +18,7 @@ function tick() {
     if (hp <= 0) { die(); return; }
   }
 
-  if (autoSell) while ((inventory["Faucon cuit"]||0) > autoSellThreshold) sellFalcon(true);
+  if (autoSell) while (totalCooked() > autoSellThreshold) sellPrey(true);
   if (autoHunt && queue.length < maxQueue) startJob("hunt", true);
   if (autoCook && queue.length < maxQueue) startJob("cook", true);
 
@@ -29,7 +29,7 @@ function tick() {
       if (a.jobId === "hunt") {
         let qty = getHuntYield();
         if (goldenCharm > 0) { qty += 1; goldenCharm--; }
-        const added = addItem("Faucon mort", qty);
+        const added = addItem(getPrey().dead, qty);
         stats.hunted += added;
         gainXP("hunting", 12 + skills.hunting.level);
         huntCountForDamage++;
@@ -37,16 +37,16 @@ function tick() {
         if (lose) {
           hp = Math.max(0, hp - z.hpLoss);
           if (hp < minHpReached) minHpReached = hp;
-          addLog(`✓ +${added} Faucon mort (−${z.hpLoss} PV)`);
-        } else addLog(`✓ +${added} Faucon mort (Peau dure)`);
+          addLog(`✓ +${added} ${getPrey().dead} (−${z.hpLoss} PV)`);
+        } else addLog(`✓ +${added} ${getPrey().dead} (Peau dure)`);
         if (hp <= 0) { queue.shift(); die(); return; }
       } else {
-        if (addItem("Faucon cuit", 1)) {
+        if (addItem(getPrey().cooked, 1)) {
           stats.cooked++;
           let xp = 9 + skills.cooking.level;
           if (passives.efficientCook) xp += 6;
           gainXP("cooking", xp);
-          addLog("✓ +1 Faucon cuit");
+          addLog(`✓ +1 ${getPrey().cooked}`);
         }
       }
       queue.shift();
@@ -77,7 +77,7 @@ function render() {
   const canC = canStartJob("cook") && queue.length < maxQueue;
   document.getElementById("jobs").innerHTML = `
     <div class="job-row">
-      <div><strong>Chasser un faucon</strong><br><span class="bonus">${getHuntDuration().toFixed(1)}s</span>
+      <div><strong>Chasser un ${getPrey().name.toLowerCase()}</strong><br><span class="bonus">${getHuntDuration().toFixed(1)}s</span>
         ${skills.hunting.level>=6?`<div class="auto-label">Auto débloqué</div>`:`<div class="auto-label">Auto au nv.6</div>`}</div>
       <div style="display:flex;gap:6px">
         <button ${canH?"":"disabled"} onclick="startJob('hunt')">Lancer</button>
@@ -85,7 +85,7 @@ function render() {
       </div>
     </div>
     <div class="job-row">
-      <div><strong>Cuisiner un faucon</strong><br><span class="bonus">${getCookDuration().toFixed(1)}s</span>
+      <div><strong>Cuisiner un ${getPrey().name.toLowerCase()}</strong><br><span class="bonus">${getCookDuration().toFixed(1)}s</span>
         ${skills.cooking.level>=6?`<div class="auto-label">Auto débloqué</div>`:`<div class="auto-label">Auto au nv.6</div>`}</div>
       <div style="display:flex;gap:6px">
         <button ${canC?"":"disabled"} onclick="startJob('cook')">Lancer</button>
@@ -93,9 +93,16 @@ function render() {
       </div>
     </div>`;
 
-  const cooked = inventory["Faucon cuit"]||0;
+  const cooked = totalCooked();
   const coal = inventory["Charbon"]||0;
-  const dead = inventory["Faucon mort"]||0;
+  // Une ligne par type de proie (morte et cuite) : on montre toujours la proie
+  // de la zone actuelle, et les autres dès qu'on en possède.
+  const preyRows = zones.map(z => {
+    const d = inventory[z.prey.dead]||0, c = inventory[z.prey.cooked]||0;
+    if (d === 0 && c === 0 && z.id !== currentZone) return "";
+    return `<div class="inv-row"><span>${z.prey.dead}</span><span class="${d>=invLimit?"full":""}">${d}/${invLimit}</span></div>
+    <div class="inv-row"><span>${z.prey.cooked}</span><span class="${c>=invLimit?"full":""}">${c}/${invLimit}</span></div>`;
+  }).join("");
   // Le panneau inventaire est reconstruit à chaque tick (une fois par seconde) :
   // sans ça, le champ de seuil perdrait le focus et la saisie en cours.
   // On mémorise donc le focus, la valeur tapée et la position du curseur
@@ -105,11 +112,10 @@ function render() {
   const thresholdDraft = thresholdFocused ? thresholdEl.value : null;
   const thresholdSel = thresholdFocused ? [thresholdEl.selectionStart, thresholdEl.selectionEnd] : null;
   document.getElementById("inventory").innerHTML = `
-    <div class="inv-row"><span>Faucon mort</span><span class="${dead>=invLimit?"full":""}">${dead}/${invLimit}</span></div>
-    <div class="inv-row"><span>Faucon cuit</span><span class="${cooked>=invLimit?"full":""}">${cooked}/${invLimit}</span></div>
+    ${preyRows}
     <div class="action-row">
-      <button class="sell" ${cooked<1?"disabled":""} onclick="sellFalcon()">Vendre (${getSellPrice()})</button>
-      <button class="eat" ${cooked<1?"disabled":""} onclick="eatFalcon()">Manger</button>
+      <button class="sell" ${cooked<1?"disabled":""} onclick="sellPrey()">Vendre (${getSellPrice()})</button>
+      <button class="eat" ${cooked<1?"disabled":""} onclick="eatPrey()">Manger</button>
     </div>
     <div class="auto-row" style="margin-top:8px">
       <div><strong>Vente auto</strong><br><span class="bonus">Seuil </span>
@@ -147,18 +153,18 @@ function render() {
   // ========== ARTISANAT ==========
   const bagCost = getBagCost();
   const noteCost = getNotebookCost();
-  const canBag = bagLevel < MAX_BAG && gold >= bagCost.gold && cooked >= bagCost.falcon && coal >= bagCost.coal;
-  const canNote = notebookLevel < MAX_NOTEBOOK && gold >= noteCost.gold && cooked >= noteCost.falcon && coal >= noteCost.coal;
+  const canBag = bagLevel < MAX_BAG && gold >= bagCost.gold && cooked >= bagCost.prey && coal >= bagCost.coal;
+  const canNote = notebookLevel < MAX_NOTEBOOK && gold >= noteCost.gold && cooked >= noteCost.prey && coal >= noteCost.coal;
 
   document.getElementById("crafting").innerHTML = `
     <div style="margin-bottom:6px;font-size:0.78rem;color:#81c784">Bonus artisanat : +${Math.floor((getCraftBonus()-1)*100)}%</div>
 
     <div class="craft-row">
-      <div><strong>Appât de chasse</strong><br><span class="bonus">1 Faucon cuit</span></div>
+      <div><strong>Appât de chasse</strong><br><span class="bonus">1 proie cuite</span></div>
       <button class="craft" ${cooked<1?"disabled":""} onclick="craft('bait')">Fabriquer</button>
     </div>
     <div class="craft-row">
-      <div><strong>Ration de survie</strong><br><span class="bonus">2 Faucons + 1 Charbon</span></div>
+      <div><strong>Ration de survie</strong><br><span class="bonus">2 proies cuites + 1 Charbon</span></div>
       <button class="craft" ${cooked<2||coal<1?"disabled":""} onclick="craft('ration')">Fabriquer</button>
     </div>
     <div class="craft-row">
@@ -171,7 +177,7 @@ function render() {
     <div class="craft-row">
       <div>
         <strong>Sacoche renforcée</strong> <span class="perm">(permanent)</span><br>
-        <span class="bonus">${bagCost.gold} or + ${bagCost.falcon} Faucons + ${bagCost.coal} Charbon</span><br>
+        <span class="bonus">${bagCost.gold} or + ${bagCost.prey} proies cuites + ${bagCost.coal} Charbon</span><br>
         <span class="bonus">Niveau ${bagLevel}/${MAX_BAG} → Inventaire ${invLimit}</span>
       </div>
       <button class="craft" ${canBag?"":"disabled"} onclick="craft('bag')">
@@ -181,7 +187,7 @@ function render() {
     <div class="craft-row">
       <div>
         <strong>Carnet d'expédition</strong> <span class="perm">(permanent)</span><br>
-        <span class="bonus">${noteCost.gold} or + ${noteCost.falcon} Faucons + ${noteCost.coal} Charbon</span><br>
+        <span class="bonus">${noteCost.gold} or + ${noteCost.prey} proies cuites + ${noteCost.coal} Charbon</span><br>
         <span class="bonus">Niveau ${notebookLevel}/${MAX_NOTEBOOK} → File ${maxQueue}</span>
       </div>
       <button class="craft" ${canNote?"":"disabled"} onclick="craft('notebook')">
@@ -219,7 +225,7 @@ function render() {
       <div><strong>${z.name}</strong> ${isCur?"(actuelle)":""}
         <div class="bonus">${z.desc}</div>
         ${!isCur && req && !canGo ? `<div style="font-size:0.72rem;color:#ef9a9a">${req}</div>`:""}
-        <div style="font-size:0.72rem;color:#90caf9">x${z.difficulty} • −${z.hpLoss} PV</div>
+        <div style="font-size:0.72rem;color:#90caf9">x${z.difficulty} • −${z.hpLoss} PV • Proie : ${z.prey.name}</div>
       </div>
       ${isCur?"<span>✓</span>":canGo?`<button class="zone" onclick="travelToZone(${z.id})">Voyager</button>`:"<span class='locked-zone'>🔒</span>"}
     </div>`;

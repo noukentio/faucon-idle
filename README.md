@@ -50,7 +50,9 @@ les mêmes variables globales (`config` → `données` → `état` → `logique`
 
 ## Principe du jeu
 
-Chasser des faucons, les cuisiner, les vendre, fabriquer des outils et
-progresser de zone en zone (Forêt → Cratère volcanique). Mourir ou finir la
+Chasser la proie de chaque zone, la cuisiner, la vendre, fabriquer des
+outils et progresser de zone en zone (Forêt → Cratère volcanique). Chaque
+zone a sa propre proie, de plus en plus dangereuse : Faucon, Loup, Serpent,
+Ours, Dragon — une proie plus dangereuse rapporte plus d'or à la vente. Mourir ou finir la
 run rapporte des instincts permanents ; l'objectif à long terme est de devenir
 la Légende du Faucon.

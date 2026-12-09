@@ -32,13 +32,13 @@ function buyMerchant(id) {
   if (id === "bait") { huntBoostUntil = seconds + 60; addLog("🛒 Appât doré acheté (boost 60s)"); }
   if (id === "ration") { hp = Math.min(maxHp, hp + 50); addLog("🛒 Ration du voyageur : +50 PV"); }
   if (id === "blade") { toolLevel++; addLog(`🛒 Lame rare : outil niveau ${toolLevel}`); }
-  if (id === "charm") { goldenCharm += 3; addLog("🛒 Charme du faucon : 3 prochaines chasses doublées"); }
+  if (id === "charm") { goldenCharm += 3; addLog("🛒 Charme du chasseur : 3 prochaines chasses doublées"); }
   if (id === "elixir") { hp = maxHp; addLog("🛒 Élixir de vie : PV au maximum"); }
   if (id === "xp") { xpBoostUntil = seconds + 90; addLog("🛒 Potion d'expérience : +50 % XP pendant 90s"); }
   if (id === "lucky") { goldBoostUntil = seconds + 120; addLog("🛒 Pièce porte-bonheur : +20 % prix de vente pendant 120s"); }
   if (id === "heart") { maxHp += 20; hp = Math.min(maxHp, hp + 20); addLog("🛒 Cœur de pierre : +20 PV max pour cette run"); }
   if (id === "coal") { addItem("Charbon", 5); addLog("🛒 Sac de charbon : +5 Charbon"); }
-  if (id === "cooked") { addItem("Faucon cuit", 1); addLog("🛒 Faucon doré : +1 Faucon cuit"); }
+  if (id === "cooked") { addItem(getPrey().cooked, 1); addLog(`🛒 Proie dorée : +1 ${getPrey().cooked}`); }
   merchantStock = merchantStock.filter(x => x.id !== id);
   saveGame(); render();
 }

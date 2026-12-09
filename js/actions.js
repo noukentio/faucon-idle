@@ -17,9 +17,9 @@ function travelToZone(id) {
   saveGame(); render();
 }
 
-// Limite d'inventaire PAR TYPE d'objet (et non au total) : chaque type peut
-// aller jusqu'à invLimit, soit 3 x invLimit objets au maximum. C'est un choix
-// d'équilibrage, affiché honnêtement dans le panneau inventaire.
+// Limite d'inventaire PAR TYPE d'objet (et non au total) : chaque type
+// (chaque proie morte ou cuite, le charbon...) peut aller jusqu'à invLimit.
+// C'est un choix d'équilibrage, affiché honnêtement dans le panneau inventaire.
 function addItem(item, amount = 1) {
   const cur = inventory[item] || 0;
   const space = invLimit - cur;
@@ -42,10 +42,10 @@ function addLog(msg) {
 
 function canStartJob(id) {
   if (id === "cook") {
-    if (autoBuyCoal && gold >= COAL_PRICE) return (inventory["Faucon mort"]||0) >= 1;
-    return (inventory["Faucon mort"]||0) >= 1 && (inventory["Charbon"]||0) >= 1;
+    if (autoBuyCoal && gold >= COAL_PRICE) return (inventory[getPrey().dead]||0) >= 1;
+    return (inventory[getPrey().dead]||0) >= 1 && (inventory["Charbon"]||0) >= 1;
   }
-  if (id === "hunt") return (inventory["Faucon mort"]||0) < invLimit;
+  if (id === "hunt") return (inventory[getPrey().dead]||0) < invLimit;
   return true;
 }
 
@@ -58,14 +58,14 @@ function startJob(id, silent = false) {
         if (!silent) addLog("🛒 Achat auto charbon");
       } else return false;
     }
-    if ((inventory["Faucon mort"]||0) < 1 || (inventory["Faucon cuit"]||0) >= invLimit) return false;
-    inventory["Faucon mort"]--; inventory["Charbon"]--;
+    if ((inventory[getPrey().dead]||0) < 1 || (inventory[getPrey().cooked]||0) >= invLimit) return false;
+    inventory[getPrey().dead]--; inventory["Charbon"]--;
   }
-  if (id === "hunt" && (inventory["Faucon mort"]||0) >= invLimit) return false;
+  if (id === "hunt" && (inventory[getPrey().dead]||0) >= invLimit) return false;
 
   const dur = id === "hunt" ? getHuntDuration() : getCookDuration();
   queue.push({ jobId: id, progress: 0, total: dur });
-  if (!silent) addLog(`→ ${id==="hunt"?"Chasse":"Cuisine"} (${dur.toFixed(1)}s)`);
+  if (!silent) addLog(`→ ${id==="hunt" ? "Chasser un " + getPrey().name.toLowerCase() : "Cuisiner un " + getPrey().name.toLowerCase()} (${dur.toFixed(1)}s)`);
   return true;
 }
 
@@ -94,22 +94,42 @@ function gainXP(id, amount) {
   }
 }
 
-function sellFalcon(silent=false) {
-  if (!alive || (inventory["Faucon cuit"]||0)<1) return;
-  inventory["Faucon cuit"]--;
-  const price = getSellPrice();
-  gold += price; stats.sold++;
-  if (!silent) addLog(`💰 +${price} or`);
+// Proie cuite à vendre / manger : celle de la zone actuelle si on en a,
+// sinon n'importe quelle autre proie cuite de l'inventaire.
+function preyToUse() {
+  if ((inventory[getPrey().cooked]||0) > 0) return getPrey().cooked;
+  return zones.map(z => z.prey.cooked).find(name => (inventory[name]||0) > 0);
 }
 
-function eatFalcon() {
-  if (!alive || (inventory["Faucon cuit"]||0)<1) return;
-  inventory["Faucon cuit"]--;
+// Dépense n proies cuites, celles de la zone actuelle d'abord.
+function spendCooked(n) {
+  let remaining = n;
+  const order = [getPrey().cooked, ...zones.map(z => z.prey.cooked).filter(name => name !== getPrey().cooked)];
+  for (const name of order) {
+    const take = Math.min(remaining, inventory[name] || 0);
+    inventory[name] -= take; remaining -= take;
+    if (remaining <= 0) break;
+  }
+}
+
+function sellPrey(silent=false) {
+  const item = preyToUse();
+  if (!alive || !item) return;
+  inventory[item]--;
+  const price = getSellPrice();
+  gold += price; stats.sold++;
+  if (!silent) addLog(`💰 +${price} or (${item})`);
+}
+
+function eatPrey() {
+  const item = preyToUse();
+  if (!alive || !item) return;
+  inventory[item]--;
   const heal = getEatHeal();
   hp = Math.min(maxHp, hp + heal);
   huntBoostUntil = seconds + 26 + Math.floor(skills.crafting.level*1.4);
   gainXP("crafting", 3);
-  addLog(`🍖 +${heal} PV`);
+  addLog(`🍖 +${heal} PV (${item})`);
   saveGame(); render();
 }
 
@@ -124,16 +144,16 @@ function craft(id) {
   const bonus = getCraftBonus();
 
   if (id === "bait") {
-    if ((inventory["Faucon cuit"]||0) < 1) return;
-    inventory["Faucon cuit"]--;
+    if (totalCooked() < 1) return;
+    spendCooked(1);
     const dur = Math.floor((40 + skills.hunting.level) * bonus);
     huntBoostUntil = seconds + dur;
     gainXP("crafting", 14); stats.crafted++; stats.baitsCrafted++;
     addLog(`🎣 Appât (${dur}s)`);
   }
   if (id === "ration") {
-    if ((inventory["Faucon cuit"]||0) < 2 || (inventory["Charbon"]||0) < 1) return;
-    inventory["Faucon cuit"] -= 2; inventory["Charbon"]--;
+    if (totalCooked() < 2 || (inventory["Charbon"]||0) < 1) return;
+    spendCooked(2); inventory["Charbon"]--;
     const heal = Math.floor(30 * bonus) + toolLevel;
     const g = Math.floor(8 * bonus);
     hp = Math.min(maxHp, hp + heal); gold += g;
@@ -151,9 +171,9 @@ function craft(id) {
   if (id === "bag") {
     if (bagLevel >= MAX_BAG) return;
     const cost = getBagCost();
-    if (gold < cost.gold || (inventory["Faucon cuit"]||0) < cost.falcon || (inventory["Charbon"]||0) < cost.coal) return;
+    if (gold < cost.gold || totalCooked() < cost.prey || (inventory["Charbon"]||0) < cost.coal) return;
     gold -= cost.gold;
-    inventory["Faucon cuit"] -= cost.falcon;
+    spendCooked(cost.prey);
     inventory["Charbon"] -= cost.coal;
     bagLevel++;
     updateLimits();
@@ -163,9 +183,9 @@ function craft(id) {
   if (id === "notebook") {
     if (notebookLevel >= MAX_NOTEBOOK) return;
     const cost = getNotebookCost();
-    if (gold < cost.gold || (inventory["Faucon cuit"]||0) < cost.falcon || (inventory["Charbon"]||0) < cost.coal) return;
+    if (gold < cost.gold || totalCooked() < cost.prey || (inventory["Charbon"]||0) < cost.coal) return;
     gold -= cost.gold;
-    inventory["Faucon cuit"] -= cost.falcon;
+    spendCooked(cost.prey);
     inventory["Charbon"] -= cost.coal;
     notebookLevel++;
     updateLimits();
