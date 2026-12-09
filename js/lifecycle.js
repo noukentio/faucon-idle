@@ -47,7 +47,7 @@ function die() {
   const gained = {
     huntSpeed: Math.floor(stats.hunted/5) + currentZone,
     goldGain: Math.floor(stats.sold/3) + currentZone,
-    maxHpBonus: Math.floor(seconds/55),
+    maxHpBonus: Math.floor(seconds/50) + currentZone,  // v36 : mourir plus loin rapporte plus de PV max
     xpGain: Math.floor((skills.hunting.level + skills.cooking.level + skills.crafting.level)/2),
     startCoal: Math.floor(stats.crafted/2)
   };

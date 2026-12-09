@@ -80,7 +80,7 @@ function getSellPrice() {
   return base;
 }
 
-function getEatHeal() { return 15 + skills.cooking.level*3 + toolLevel; }
+function getEatHeal() { return 10 + skills.cooking.level*3 + toolLevel; }  // v36 : manger ne suffit plus à compenser la chasse
 function getCraftBonus() { return 1 + (skills.crafting.level-1)*0.09; }
 function getXpMultiplier() {
   let m = (1 + instincts.xpGain/100) * (1 + (getCurrentZone().difficulty-1)*0.3);

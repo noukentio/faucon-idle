@@ -56,6 +56,16 @@ zone a sa propre proie, de plus en plus dangereuse : Faucon, Loup, Serpent,
 Ours, Dragon — une proie plus dangereuse rapporte plus d'or à la vente.
 La progression entre zones est à sens unique : une fois une zone quittée, on
 ne peut plus y retourner chasser — ses proies, déjà dans l'inventaire, restent
-vendables, mangeables et utilisables en artisanat. Mourir ou finir la
+vendables, mangeables et utilisables en artisanat.
+
+## Difficulté (v36)
+Le départ est volontairement dur : les PV fondent vite (perte passive toutes
+les 10 s, −3 PV par chasse en Forêt) et manger ne compense plus la chasse.
+Une première run dure quelques minutes, puis la mort rapporte des instincts
+(+PV max, +vitesse, +or, +XP, +charbon de départ) qui rendent la run suivante
+plus solide. Les zones exigent beaucoup d'instincts cumulés (30 / 70 / 130 /
+200) : il faut plusieurs morts pour avancer, et mourir plus loin rapporte plus
+de PV max. Les passifs (Peau dure, Survivant), les rations du marchand et les
+améliorations d'outils sont les leviers pour tenir plus longtemps. Mourir ou finir la
 run rapporte des instincts permanents ; l'objectif à long terme est de devenir
 la Légende du Faucon.
