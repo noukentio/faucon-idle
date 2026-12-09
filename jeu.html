@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Faucon Idle – v22 (Quêtes rééquilibrées)</title>
+  <title>Faucon Idle – v23 (Marchand)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: system-ui, sans-serif; background: #1a1a1e; color: #e0e0e0; padding: 16px; min-height: 100vh; }
@@ -109,6 +109,11 @@
   </div>
 
   <div class="panel" style="margin-bottom:14px">
+    <h2>🛒 Marchand — objets rares (or uniquement)</h2>
+    <div id="merchant"></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:14px">
     <h2>🛡️ Passifs</h2>
     <div id="passives"></div>
   </div>
@@ -190,6 +195,7 @@
     let minHpReached = 100;
 
     let autoHunt = false, autoCook = false, autoSell = false, autoBuyCoal = true;
+    let goldenCharm = 0;  // prochaines chasses doublées, achetées au marchand
     let autoSellThreshold = 8;
 
     let stats = { hunted: 0, cooked: 0, sold: 0, crafted: 0, baitsCrafted: 0, coalBought: 0, maxGoldNoCoal: 0, secondsInZone4: 0, secondsAbove40: 0 };
@@ -255,10 +261,10 @@
       return {
         skills, inventory, gold, hp, maxHp, seconds, toolLevel, alive,
         huntCountForDamage, huntBoostUntil, minHpReached, stats, instincts, passives,
-        autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone,
+        autoHunt, autoCook, autoSell, autoSellThreshold, autoBuyCoal, currentZone, goldenCharm,
         bagLevel, notebookLevel,
         quests: quests.map(q => ({ id: q.id, claimed: q.claimed })),
-        version: 22, savedAt: Date.now()
+        version: 23, savedAt: Date.now()
       };
     }
 
@@ -296,6 +302,7 @@
       autoSell = data.autoSell || false;
       autoSellThreshold = data.autoSellThreshold ?? 8;
       autoBuyCoal = data.autoBuyCoal ?? true;
+      goldenCharm = data.goldenCharm ?? 0;
       currentZone = data.currentZone ?? 0;
       bagLevel = data.bagLevel ?? 0;
       notebookLevel = data.notebookLevel ?? 0;
@@ -531,6 +538,31 @@
       saveGame(); render();
     }
 
+    function buyMerchant(id) {
+      if (!alive) return;
+      if (id === "bait") {
+        if (gold < 35) return;
+        gold -= 35; huntBoostUntil = seconds + 60;
+        addLog("🛒 Appât doré acheté (boost 60s)");
+      }
+      if (id === "ration") {
+        if (gold < 30 || hp >= maxHp) return;
+        gold -= 30; hp = Math.min(maxHp, hp + 50);
+        addLog("🛒 Ration du voyageur : +50 PV");
+      }
+      if (id === "blade") {
+        if (gold < 60) return;
+        gold -= 60; toolLevel++;
+        addLog(`🛒 Lame rare : outil niveau ${toolLevel}`);
+      }
+      if (id === "charm") {
+        if (gold < 90) return;
+        gold -= 90; goldenCharm += 3;
+        addLog("🛒 Charme du faucon : 3 prochaines chasses doublées");
+      }
+      saveGame(); render();
+    }
+
     function claimQuest(id) {
       const q = quests.find(x => x.id === id);
       if (!q || q.claimed || q.progress() < q.target) return;
@@ -588,7 +620,7 @@
       gold = startGold;
       maxHp = 100 + instincts.maxHpBonus + (passives.survivor ? 22 : 0);
       hp = maxHp; minHpReached = maxHp;
-      seconds = 0; queue = []; huntBoostUntil = 0; toolLevel = 0; huntCountForDamage = 0;
+      seconds = 0; queue = []; huntBoostUntil = 0; toolLevel = 0; huntCountForDamage = 0; goldenCharm = 0;
       autoHunt = false; autoCook = false; currentZone = 0;
       stats = { hunted:0, cooked:0, sold:0, crafted:0, baitsCrafted:0, coalBought:0, maxGoldNoCoal:0, secondsInZone4:0, secondsAbove40:0 };
       quests = createQuests();
@@ -623,7 +655,8 @@
         a.progress += 1;
         if (a.progress >= a.total) {
           if (a.jobId === "hunt") {
-            const qty = getHuntYield();
+            let qty = getHuntYield();
+            if (goldenCharm > 0) { qty += 1; goldenCharm--; }
             const added = addItem("Faucon mort", qty);
             stats.hunted += added;
             gainXP("hunting", 12 + skills.hunting.level);
@@ -800,6 +833,24 @@
           ${isCur?"<span>✓</span>":canGo?`<button class="zone" onclick="travelToZone(${z.id})">Voyager</button>`:"<span class='locked-zone'>🔒</span>"}
         </div>`;
       }).join("");
+
+      document.getElementById("merchant").innerHTML = `
+        <div class="craft-row">
+          <div><strong>Appât doré</strong><br><span class="bonus">35 or — boost chasse 60s</span></div>
+          <button class="buy" ${gold<35?"disabled":""} onclick="buyMerchant('bait')">Acheter</button>
+        </div>
+        <div class="craft-row">
+          <div><strong>Ration du voyageur</strong><br><span class="bonus">30 or — +50 PV</span></div>
+          <button class="buy" ${gold<30||hp>=maxHp?"disabled":""} onclick="buyMerchant('ration')">Acheter</button>
+        </div>
+        <div class="craft-row">
+          <div><strong>Lame rare</strong><br><span class="bonus">60 or — +1 niveau d'outil, sans charbon</span></div>
+          <button class="buy" ${gold<60?"disabled":""} onclick="buyMerchant('blade')">Acheter</button>
+        </div>
+        <div class="craft-row">
+          <div><strong>Charme du faucon</strong><br><span class="bonus">90 or — 3 prochaines chasses doublées${goldenCharm>0?` (${goldenCharm} restantes)`:""}</span></div>
+          <button class="buy" ${gold<90?"disabled":""} onclick="buyMerchant('charm')">Acheter</button>
+        </div>`;
 
       document.getElementById("passives").innerHTML = `
         <div class="passive-row"><span>Peau dure</span><span class="${passives.toughSkin?"passive-unlocked":"passive-locked"}">${passives.toughSkin?"✓":"🔒"}</span></div>
